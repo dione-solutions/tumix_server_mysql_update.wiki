@@ -31,6 +31,14 @@ where: {
 }
 ```
 
+Another example of affected query:
+```
+const u1res = await User.findOne({
+            where: {[Op.and]: [{mail_address: {[Op.eq]: uid}}, {first_certification_datetime: {[Op.not]: null}}]},
+            include: ins
+        })
+```
+
 **Mocked Example:**
 ```sql
 SELECT * FROM user_authorities WHERE deletedAt IS NULL;
