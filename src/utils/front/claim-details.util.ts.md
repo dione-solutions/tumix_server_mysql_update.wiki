@@ -1,127 +1,147 @@
-# SQL Compatibility Report for Migration from MySQL 5.7 to 8.0
+# SQL Query Update Report for Migration from MySQL 5.7 to 8.0
 
 ## Overview
-The migration from MySQL 5.7 to MySQL 8.0 can introduce breaking changes in SQL queries due to new default behaviors, deprecated features, and stricter SQL modes. This report identifies problematic queries in the provided TypeScript code and suggests modifications to ensure compatibility with MySQL 8.0.
+The code provided interacts with a MySQL database using Sequelize ORM. Following the upgrade from MySQL 5.7 to 8.0, several queries may encounter issues due to changes in SQL syntax and behavior. This report details the identified problems and their solutions for each failing query.
 
-## Identified Issues and Suggested Fixes
+---
 
-### 1. Use of `$` for Bind Parameters
-**Problem**: The use of `$parameterName` for bind parameters is deprecated in MySQL 8.0. Instead, named parameters should be prefixed with `:`.
+## 1. **Query: `selectMyOffice`**
+### Problem
+The query uses positional parameters `$officeNo` which is not supported in MySQL 8.0. Instead, named parameters should be used.
 
-**Example**:
+### Example
+**Old Query:**
 ```sql
-WHERE office_no = $officeNo
-```
-**Updated Query**:
-```sql
-WHERE office_no = :officeNo
+WHERE office_no = $officeNo AND deletedAt IS NULL
 ```
 
-### 2. `GROUP_CONCAT` with `ORDER BY` Clause
-**Problem**: The behavior of `GROUP_CONCAT` may change if the `ORDER BY` clause is not properly specified, especially when using `SEPARATOR`. Ensure that the syntax adheres to the new standards.
-
-**Example**:
+**Updated Query:**
 ```sql
-GROUP_CONCAT( clp.cargo_load_place_no ORDER BY clp.cargo_load_place_no ASC SEPARATOR ',' )
-```
-**Updated Query**:
-```sql
-GROUP_CONCAT( clp.cargo_load_place_no ORDER BY clp.cargo_load_place_no SEPARATOR ',' )
-```
-*Note*: The `ASC` keyword can be omitted since the default order is ascending.
-
-### 3. Handling of `NULL` in `WHERE` Clauses
-**Problem**: MySQL 8.0 has stricter handling of `NULL` values in `WHERE` clauses. Ensure that `NULL` checks are explicit.
-
-**Example**:
-```sql
-AND (df.deletedAt > now() OR df.deletedAt IS NULL)
-```
-**Updated Query**:
-```sql
-AND df.deletedAt IS NULL OR df.deletedAt > NOW()
+WHERE office_no = :officeNo AND deletedAt IS NULL
 ```
 
-### 4. Removal of `GROUP BY` Implicit Behavior
-**Problem**: MySQL 8.0 enforces stricter SQL modes that may cause implicit grouping behavior to fail. All selected fields must either be aggregated or included in the `GROUP BY` clause.
+### Explanation
+Change `$officeNo` to `:officeNo` to use named parameters, which is the recommended approach in Sequelize.
 
-**Example**:
+---
+
+## 2. **Query: `selectClaimOffice`**
+### Problem
+Similar to the previous query, this query uses `$office_no` and `$requst_supplier_no` as positional parameters which will fail in MySQL 8.0.
+
+### Example
+**Old Query:**
 ```sql
-GROUP BY clp.cargo_no
-```
-**Updated Query**:
-Ensure all selected fields are either aggregated or included in the `GROUP BY` clause.
-
-### 5. `EXTRACT` Function Usage
-**Problem**: The `EXTRACT` function may behave differently in terms of default value handling. Ensure that the function is used correctly.
-
-**Example**:
-```sql
-EXTRACT(YEAR FROM clp_ls.max_load_date)
-```
-**Updated Query**:
-Make sure that `max_load_date` is never `NULL`, or handle potential `NULL` values explicitly.
-
-### 6. Use of `IFNULL`
-**Problem**: The `IFNULL` function may be replaced with `COALESCE`, which is ANSI SQL compliant.
-
-**Example**:
-```sql
-IFNULL(clp.address_1, "")
-```
-**Updated Query**:
-```sql
-COALESCE(clp.address_1, "")
+WHERE s.supplier_no = $requst_supplier_no
 ```
 
-### 7. `JOIN` Syntax
-**Problem**: Implicit joins are discouraged in MySQL 8.0. Ensure that all joins are explicitly defined.
-
-**Example**:
+**Updated Query:**
 ```sql
-LEFT JOIN truck_number_setting tns1
-```
-**Updated Query**:
-Ensure there is an explicit `ON` clause for every join.
-
-### 8. `SEPARATOR` in `GROUP_CONCAT`
-**Problem**: The `SEPARATOR` keyword must be used correctly within the `GROUP_CONCAT` function.
-
-**Example**:
-```sql
-GROUP_CONCAT(clp.cargo_load_place_no ORDER BY clp.cargo_load_place_no ASC SEPARATOR ',')
-```
-**Updated Query**:
-Ensure that the `SEPARATOR` is placed correctly and conforms to the new syntax.
-
-## Mocked Example
-### Original Query
-```sql
-SELECT
-    office_no,
-    corporate_capacity,
-    corporate_capacity_position,
-    ...
-FROM
-    office
-WHERE
-    office_no = $officeNo
-    AND deletedAt IS NULL
+WHERE s.supplier_no = :requst_supplier_no
 ```
 
-### Updated Query
+### Explanation
+Change `$requst_supplier_no` to `:requst_supplier_no` to conform to the named parameter syntax.
+
+---
+
+## 3. **Query: `getTaxRate`**
+### Problem
+The query uses `$targetDate` as a positional parameter. Additionally, the handling of date formats might need adjustments as MySQL 8.0 introduces stricter date validation.
+
+### Example
+**Old Query:**
 ```sql
-SELECT
-    office_no,
-    corporate_capacity,
-    corporate_capacity_position,
-    ...
-FROM
-    office
-WHERE
-    office_no = :officeNo
-    AND deletedAt IS NULL
+AND start_date < $targetDate AND end_date > $targetDate
 ```
 
-## Conclusion
-The provided TypeScript code contains several SQL queries that require modifications for compatibility with MySQL 8.0. The issues primarily relate to parameter binding, aggregation behavior, and handling of `NULL` values. Careful attention to these areas will ensure that the application continues to function correctly after the database upgrade.
+**Updated Query:**
+```sql
+AND start_date < :targetDate AND end_date > :targetDate
+```
+
+### Explanation
+Change `$targetDate` to `:targetDate` to ensure compliance with named parameters.
+
+---
+
+## 4. **Query: `getChipInfo`**
+### Problem
+The query also uses `$shippingContractNo`, and similar to the previous examples, this should be replaced with a named parameter.
+
+### Example
+**Old Query:**
+```sql
+AND c.shipping_contract_no = $shippingContractNo
+```
+
+**Updated Query:**
+```sql
+AND c.shipping_contract_no = :shippingContractNo
+```
+
+### Explanation
+Update `$shippingContractNo` to `:shippingContractNo` for consistent parameter usage.
+
+---
+
+## 5. **Query: `selectBillingSupplierFollowerNos`**
+### Problem
+The query uses `$supplierNo`, which is again a positional parameter and needs conversion.
+
+### Example
+**Old Query:**
+```sql
+WHERE (s.billing_supplier_no = $supplierNo OR s.supplier_no = $supplierNo)
+```
+
+**Updated Query:**
+```sql
+WHERE (s.billing_supplier_no = :supplierNo OR s.supplier_no = :supplierNo)
+```
+
+### Explanation
+Change `$supplierNo` to `:supplierNo` for named parameter compliance.
+
+---
+
+## 6. **Query: `selectClaimTruckNumber`**
+### Problem
+The query uses `$shipping_contract_no` as a positional parameter.
+
+### Example
+**Old Query:**
+```sql
+WHERE sc1.shipping_contract_no = $shipping_contract_no
+```
+
+**Updated Query:**
+```sql
+WHERE sc1.shipping_contract_no = :shipping_contract_no
+```
+
+### Explanation
+Update `$shipping_contract_no` to `:shipping_contract_no` to utilize named parameters.
+
+---
+
+## 7. **Handling of Group By and Order By**
+### Problem
+MySQL 8.0 has stricter requirements for `GROUP BY` and `ORDER BY` clauses. Ensure all selected columns that are not aggregated are included in the `GROUP BY` clause.
+
+### Example
+**Old Query:**
+```sql
+GROUP BY c.cargo_no
+```
+
+**Updated Query:**
+Make sure all non-aggregated fields included in the `SELECT` clause are also present in the `GROUP BY` clause.
+
+### Explanation
+This change is necessary to comply with SQL mode `ONLY_FULL_GROUP_BY`, which is enabled by default in MySQL 8.0.
+
+---
+
+## Summary
+The transition from MySQL 5.7 to 8.0 requires updates to SQL queries to ensure they comply with the new syntax and stricter rules. The key changes involve switching from positional to named parameters and ensuring proper handling of `GROUP BY` and `ORDER BY` clauses. Following these updates will ensure the code functions correctly with the updated database version.

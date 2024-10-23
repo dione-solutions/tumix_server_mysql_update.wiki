@@ -24,79 +24,127 @@ SELECT dn.send_no,
 ## 2. **Use of `$` for Bind Variables**
 
 ### Problem
-The `$` prefix for bind variables is generally used in PostgreSQL and may not be recognized in MySQL 8.0. MySQL uses `?` as a placeholder for parameters.
+The `$` prefix for bind variables is generally used in PostgreSQL and may not be recognized in MySQL. MySQL uses `?` as placeholders for prepared statements.
 
 ### Suggested Fix
-Change the bind variable syntax from `$variable_name` to `?` and update the bind values accordingly.
+Change all instances of `$variable` to `?` and adjust the bind parameters accordingly.
 
 ### Example Update
-In the `searchDesktopNoticeUser` method:
+**Before:**
 ```sql
-condCorporationName = " AND (o.corporation_name LIKE ? OR o.corporation_name_kana LIKE ?)";
-...
-let bind = [
-    '%' + searchItem.corporation_name + '%',
-    '%' + searchItem.corporation_name + '%',
-    ...
-];
+WHERE o.prefecture_no = $prefecture_no
+```
+**After:**
+```sql
+WHERE o.prefecture_no = ?
 ```
 
-## 3. **FIND_IN_SET Function Behavior**
-
-### Problem
-The behavior of `FIND_IN_SET` may not change, but it’s good practice to ensure that the values being passed are sanitized and properly formatted. MySQL 8.0 is more strict regarding data integrity.
-
-### Suggested Fix
-Ensure that `condFromAreaSearch` is constructed safely to avoid SQL injection and ensure valid input.
-
-### Example Update
-```ts
-if (isArray(searchItem.pref_no_list) && searchItem.pref_no_list.length > 0) {
-    const sanitizedPrefNoList = searchItem.pref_no_list.map(item => {
-        if (item > 0 && item < 48) return item;
-        throw new ApplicationError(ApplicationError.MSG_INVALID_DATA);
-    }).join(',');
-    
-    condFromAreaSearch = ` AND FIND_IN_SET(o.prefecture_no, ?)`;
+### Bind Update
+```javascript
+let bind = {
+    ...
+    prefecture_no: searchItem.prefecture_no,
+    ...
 }
 ```
 
-## 4. **Using `NOW()` in INSERT Statements**
+## 3. **String Concatenation in SQL**
 
 ### Problem
-Using `NOW()` in SQL statements is still valid in MySQL 8.0, but if there are timezone issues or the server time is not set correctly, it may lead to unexpected results.
+The use of string concatenation (e.g., using `+`) can lead to syntax errors. MySQL 8.0 has improved handling of strings and may require explicit casting.
 
 ### Suggested Fix
-Consider using `CURRENT_TIMESTAMP` instead of `NOW()` for consistency and to avoid potential issues with server time.
+Use `CONCAT()` for concatenating strings.
 
 ### Example Update
-In the `saveSendLog` and `saveSendTargetLog` methods:
+**Before:**
 ```sql
-INSERT INTO desktop_notice (
+condUserName += `
+    AND (last_name like $${bname} OR ...)
+```
+**After:**
+```sql
+condUserName += `
+    AND (last_name LIKE ? OR ...)
+```
+
+## 4. **Handling NULL Values in Conditions**
+
+### Problem
+MySQL 8.0 has stricter handling of NULL values in conditions. Queries that assume NULL values will be handled without explicit checks may fail.
+
+### Suggested Fix
+Explicitly check for NULL values using `IS NULL` or `IS NOT NULL`.
+
+### Example Update
+**Before:**
+```sql
+WHERE (usr.deletedAt IS NULL OR usr.deletedAt > now())
+```
+**After:**
+```sql
+WHERE (usr.deletedAt IS NULL OR usr.deletedAt > NOW())
+```
+
+## 5. **FIND_IN_SET Function Behavior**
+
+### Problem
+The `FIND_IN_SET` function may behave differently in MySQL 8.0 due to stricter data type checks.
+
+### Suggested Fix
+Ensure that the input to `FIND_IN_SET` is of the correct type and properly formatted.
+
+### Example Update
+```sql
+AND FIND_IN_SET(o.prefecture_no, ?)
+```
+
+### Bind Update
+```javascript
+condFromAreaSearch = `
+AND FIND_IN_SET(o.prefecture_no, ?)
+`;
+bind['area_list'] = condFromAreaSearch; // Ensure it's properly formatted
+```
+
+## 6. **INSERT Statement Syntax for Bind Variables**
+
+### Problem
+Using `$` for bind variables in the `INSERT` statements may lead to syntax errors.
+
+### Suggested Fix
+Change the `$` variables to `?` placeholders.
+
+### Example Update
+**Before:**
+```sql
+INSERT INTO desktop_notice (...) VALUES ($send_title, $send_message, ...)
+```
+**After:**
+```sql
+INSERT INTO desktop_notice (...) VALUES (?, ?, ...)
+```
+
+### Bind Update
+```javascript
+bind: {
+    send_title: SendInfo.title,
+    send_message: SendInfo.message,
     ...
-    createdAt
-) VALUES (
-    ...,
-    CURRENT_TIMESTAMP
-);
+}
 ```
 
-## 5. **Improper Handling of NULL Values**
+## 7. **Deprecated or Changed Functions**
 
 ### Problem
-In MySQL 8.0, comparisons with NULL values may lead to unexpected results if not handled correctly. Ensure that NULL checks are explicitly stated.
+MySQL 8.0 has deprecated some functions and changed the behavior of others. Ensure that all functions used are supported.
 
 ### Suggested Fix
-Use `IS NULL` or `IS NOT NULL` for explicit checks rather than relying on implicit behavior.
+Check the MySQL documentation for any deprecated functions and replace them with their recommended alternatives.
 
-### Example Update
-In the `selectOtherToken` method:
-```sql
-WHERE uwpi.web_token IS NOT NULL AND uwpi.web_token <> ?
-```
+### Example
+Replace any deprecated functions with their updated counterparts as per MySQL 8.0 documentation.
 
 ## Conclusion
 
-The upgrade from MySQL 5.7 to 8.0 introduces several changes that can affect SQL queries in the provided TypeScript code. By addressing the issues outlined in this report, you can ensure compatibility with the new database version and improve the overall robustness of your application. 
-
-Make sure to test all changes thoroughly in a staging environment before deploying to production to ensure that no new issues arise.
+The transition from MySQL 5.7 to 8.0 introduces several potential pitfalls in SQL queries, especially concerning bind variable syntax, date handling, and string manipulation. By following the suggested fixes outlined in this report, the provided TypeScript code can be updated to function correctly with MySQL 8.0. It is also advisable to run unit tests after making these changes to ensure the correctness of the queries.

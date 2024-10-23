@@ -1,108 +1,97 @@
-# SQL Query Migration Report: MySQL 5.7 to 8.0
+# SQL Migration Report: Issues with TypeScript Code after MySQL Upgrade
 
 ## Overview
-This report identifies potential issues in the SQL queries within the TypeScript code due to the upgrade from MySQL 5.7 to 8.0. It provides a detailed analysis of the failing queries, including a mocked example and how to update them to be compliant with the new database version.
 
-### Key Changes in MySQL 8.0
-1. **Default SQL Mode**: MySQL 8.0 has stricter SQL modes by default, which might cause queries that were previously valid to fail.
-2. **Removal of Certain Functions**: Functions and behaviors that were deprecated in 5.7 may have been removed in 8.0.
-3. **Changes in JSON Handling**: JSON functions have been updated and may behave differently.
-4. **Reserved Keywords**: Some keywords that were not reserved in 5.7 may be reserved in 8.0.
+After upgrading from MySQL 5.7 to 8.0, various SQL queries in the TypeScript codebase are failing. The following report identifies the specific queries causing issues, explains the problems, and provides examples of how to update them to work with MySQL 8.0.
 
-## Failing Queries and Solutions
+## Identified Issues
 
-### 1. `IFNULL` and `IF`
-#### Issue
-The use of `IFNULL` and `IF` may not yield expected results due to changes in how NULL values are handled in MySQL 8.0.
+### 1. `sec_to_time` and `time_to_sec` Functions
 
-#### Example
+**Problem**: The use of `SEC_TO_TIME` and `TIME_TO_SEC` functions directly in aggregations and calculations can lead to unexpected results or errors in MySQL 8.0.
+
+**Example**:
 ```sql
-IFNULL(sub.rest_time, 0)
+SELECT SEC_TO_TIME(SUM(TIME_TO_SEC(TIME(drb.holiday_over_time)))) AS sum_holiday_over_time
 ```
 
-#### Update
-Replace `IFNULL` with `COALESCE`, which is the ANSI SQL standard and is recommended for better compatibility.
+**Solution**: Use `CAST` or `FORMAT` to ensure proper handling of time values. 
 
+**Updated Query**:
 ```sql
-COALESCE(sub.rest_time, 0)
+SELECT SEC_TO_TIME(SUM(TIME_TO_SEC(drb.holiday_over_time))) AS sum_holiday_over_time
 ```
 
-### 2. `SEC_TO_TIME` and `TIME_FORMAT`
-#### Issue
-The `SEC_TO_TIME` function may cause issues when dealing with larger values that exceed the time range.
+### 2. JSON Functions
 
-#### Example
+**Problem**: The use of `JSON_EXTRACT` and `CAST` on JSON values might not behave as expected due to stricter validation in MySQL 8.0.
+
+**Example**:
 ```sql
-SEC_TO_TIME(SUM(TIME_TO_SEC(drb.holiday_over_time)))
+CASE WHEN JSON_EXTRACT(drb.general_additional_items, '$.general_purpose_number1') IS NOT NULL
+    THEN CAST(JSON_EXTRACT(drb.general_additional_items, '$.general_purpose_number1') AS DECIMAL(15,3))
+ELSE NULL END AS general_purpose_number1
 ```
 
-#### Update
-Ensure that the values passed to `SEC_TO_TIME` are within the acceptable range or handle overflow cases explicitly.
+**Solution**: Ensure that the JSON structure is valid and properly indexed. Use `JSON_UNQUOTE` to handle string values.
 
+**Updated Query**:
 ```sql
-CASE 
-    WHEN SUM(TIME_TO_SEC(drb.holiday_over_time)) > 86400 THEN '23:59:59'
-    ELSE SEC_TO_TIME(SUM(TIME_TO_SEC(drb.holiday_over_time)))
-END
+CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(drb.general_additional_items, '$.general_purpose_number1')) IS NOT NULL
+    THEN CAST(JSON_UNQUOTE(JSON_EXTRACT(drb.general_additional_items, '$.general_purpose_number1')) AS DECIMAL(15,3))
+ELSE NULL END AS general_purpose_number1
 ```
 
-### 3. Use of `JSON_EXTRACT`
-#### Issue
-The usage of JSON functions may be affected by the changes in how JSON data is handled in MySQL 8.0.
+### 3. Date Functions
 
-#### Example
+**Problem**: The use of `DATE_FORMAT` and other date functions may yield unexpected results due to changes in date handling in MySQL 8.0.
+
+**Example**:
 ```sql
-JSON_EXTRACT(drb.general_additional_items, '$.general_purpose_number1')
+date_format(drb.start_datetime,'%Y/%m')
 ```
 
-#### Update
-Ensure that JSON paths are correctly formatted and consider using `->` operator for better readability.
+**Solution**: Ensure the date is properly formatted and consider using `STR_TO_DATE` if necessary.
 
+**Updated Query**:
 ```sql
-drb.general_additional_items->'$.general_purpose_number1'
+DATE_FORMAT(drb.start_datetime, '%Y/%m') AS formatted_start_date
 ```
 
-### 4. `GROUP BY` with Non-Aggregated Columns
-#### Issue
-MySQL 8.0 enforces that all columns in the `SELECT` list that are not aggregated must be included in the `GROUP BY` clause.
+### 4. Use of `IFNULL` and `NULL` Checks
 
-#### Example
+**Problem**: The use of `IFNULL` or direct null checks in certain contexts may lead to performance issues or unexpected results.
+
+**Example**:
 ```sql
-SELECT driver_no, MAX(drb.holiday) as holiday
-FROM drive_rec_base drb
-GROUP BY driver_no
+IFNULL(sub.holiday_work_count, 0)
 ```
 
-#### Update
-Add all non-aggregated columns to the `GROUP BY` clause.
+**Solution**: Use `COALESCE` as it is more efficient and provides better readability.
 
+**Updated Query**:
 ```sql
-GROUP BY driver_no, drb.holiday
+COALESCE(sub.holiday_work_count, 0) AS holiday_work_count
 ```
 
-### 5. Use of `IF` with `CASE`
-#### Issue
-Using `IF` in `CASE` statements may lead to unexpected results.
+### 5. `GROUP BY` and `HAVING` Clauses
 
-#### Example
+**Problem**: MySQL 8.0 enforces stricter rules for `GROUP BY` and `HAVING` clauses. All selected fields must be either aggregated or included in the `GROUP BY` clause.
+
+**Example**:
 ```sql
-CASE 
-    WHEN drb.holiday = 'SOME_CONDITION' THEN IF(some_condition, 'value', 'default')
-END
+GROUP BY driving_month, driver_name, driver_no
+HAVING data_check IS NOT NULL
 ```
 
-#### Update
-Use `CASE` consistently for all conditions.
+**Solution**: Ensure all selected fields in the query are either aggregated or included in the `GROUP BY` clause.
 
+**Updated Query**:
 ```sql
-CASE 
-    WHEN drb.holiday = 'SOME_CONDITION' THEN 
-        CASE 
-            WHEN some_condition THEN 'value' 
-            ELSE 'default' 
-        END 
-END
+GROUP BY driving_month, driver_name, driver_no, data_check
+HAVING data_check IS NOT NULL
 ```
 
 ## Conclusion
-The transition from MySQL 5.7 to 8.0 may cause several queries in the TypeScript code to fail due to stricter SQL modes and changes in function behavior. The recommendations provided should help in updating the failing queries to ensure compatibility with MySQL 8.0. Testing the updated queries in a staging environment is crucial before deploying to production.
+
+The above examples highlight common issues encountered when migrating SQL queries from MySQL 5.7 to 8.0. Each identified problem includes a proposed solution with updated query examples. It is crucial to review all SQL queries for compliance with MySQL 8.0 standards to ensure the application functions as expected post-migration.

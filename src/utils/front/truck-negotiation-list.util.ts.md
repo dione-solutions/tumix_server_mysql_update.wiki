@@ -1,32 +1,30 @@
-# SQL Update Report for TypeScript Code
+# SQL Update Report for TypeScript Code Migration from MySQL 5.7 to 8.0
 
 ## Overview
-This report identifies SQL queries within the TypeScript code that may fail due to the update from MySQL version 5.7 to version 8.0. The changes in SQL syntax, behavior, and default settings in version 8.0 could lead to issues in the existing code. Each identified issue is explained, along with a suggested fix and a mocked example.
+The following report identifies SQL queries within the TypeScript code that are likely to fail after migrating from MySQL 5.7 to 8.0. The changes in MySQL 8.0 may introduce stricter SQL syntax and behavior, particularly around default values, NULL handling, and reserved keywords.
 
 ## Identified Issues and Suggested Fixes
 
 ### 1. Use of `NULL` in Queries
-#### Problem
-The previous version of MySQL allowed certain operations or comparisons with `NULL` where the behavior could be more lenient. In MySQL 8.0, stricter checks may lead to unexpected behavior, especially in cases involving `NULL` comparisons.
+#### Issue
+The queries often use `NULL` explicitly in `SELECT` statements, which MySQL 8.0 may interpret differently, especially when used in conditions.
 
 #### Example
 ```sql
-where (u.deletedAt > now() or u.deletedAt is null)
+select
+    null truck_negotiation_no, -- 売り中なのでnull
 ```
 
 #### Suggested Fix
-Ensure that `NULL` checks are explicitly handled using `IS NULL` or `IS NOT NULL` instead of using comparison operators.
-
-#### Updated Query
+Replace instances of `NULL` with `CAST(NULL AS type)` where type is the expected data type. For instance:
 ```sql
-where (u.deletedAt IS NULL OR u.deletedAt > now())
+select
+    CAST(NULL AS INT) as truck_negotiation_no, -- 売り中なのでnull
 ```
 
----
-
-### 2. Use of `IFNULL` and `NULLIF`
-#### Problem
-In MySQL 8.0, the use of `IFNULL` and similar functions should be carefully checked. They may behave differently based on how they interact with other functions or data types.
+### 2. `IFNULL` Function Usage
+#### Issue
+The `IFNULL` function is still valid, but its behavior may cause issues if the types being compared are inconsistent.
 
 #### Example
 ```sql
@@ -34,56 +32,29 @@ then ifnull(q.priority_fare_amount, 0) + ifnull(q.priority_charge_amount, 0)
 ```
 
 #### Suggested Fix
-Consider using `COALESCE` which is more standard and often recommended over `IFNULL`.
-
-#### Updated Query
+Ensure that both arguments of `IFNULL` are of the same data type or use `COALESCE` instead:
 ```sql
 then COALESCE(q.priority_fare_amount, 0) + COALESCE(q.priority_charge_amount, 0)
 ```
 
----
-
-### 3. Use of `LIMIT` with Variables
-#### Problem
-The syntax for using `LIMIT` with variables has changed in MySQL 8.0. The previous version allowed `$variable` syntax directly in the query, but this may not be supported in the same way.
+### 3. Reserved Keywords
+#### Issue
+Identifiers that are reserved keywords in MySQL 8.0 may cause issues if they are used as column names without backticks.
 
 #### Example
 ```sql
-limit $offset , $limit
+count(*) as search_result_nums
 ```
 
 #### Suggested Fix
-Use parameterized queries correctly with named placeholders.
-
-#### Updated Query
+Always use backticks for identifiers that might conflict with reserved keywords:
 ```sql
-LIMIT :offset, :limit
+count(*) as `search_result_nums`
 ```
 
----
-
-### 4. Implicit Casting and Comparison
-#### Problem
-MySQL 8.0 has stricter type checks and may not implicitly cast types. This can lead to errors when comparing different data types.
-
-#### Example
-```sql
-where n.offer_user_no = $user_no
-```
-
-#### Suggested Fix
-Ensure that both sides of the comparison are of the same type explicitly.
-
-#### Updated Query
-```sql
-where n.offer_user_no = CAST($user_no AS UNSIGNED)
-```
-
----
-
-### 5. Handling of `deletedAt` and Soft Deletes
-#### Problem
-The handling of soft deletes may be affected by changes in MySQL 8.0, especially if the `deletedAt` field is involved in complex queries.
+### 4. Handling of Deleted Rows
+#### Issue
+The logic for checking deleted rows (using `deletedAt`) may not conform to new practices in MySQL 8.0.
 
 #### Example
 ```sql
@@ -91,33 +62,46 @@ and (n.deletedAt > now() or n.deletedAt is null)
 ```
 
 #### Suggested Fix
-Refactor to ensure that soft deletes are consistently applied across the application.
-
-#### Updated Query
+Use `IS NULL` checks more explicitly:
 ```sql
-and (n.deletedAt IS NULL OR n.deletedAt > now())
+and (n.deletedAt IS NULL OR n.deletedAt > NOW())
 ```
 
----
-
-### 6. Use of `UNION` and `ORDER BY`
-#### Problem
-The behavior of `ORDER BY` in `UNION` queries may not yield the expected results if not handled correctly.
+### 5. Use of `DATE_ADD` and `INTERVAL`
+#### Issue
+The `DATE_ADD` function is valid but may require careful handling of time intervals.
 
 #### Example
 ```sql
-order by notify_max_time is null, notify_max_time DESC
+and DATE_ADD(d.from_date, INTERVAL ${ limit_day } DAY) > current_date()
 ```
 
 #### Suggested Fix
-Ensure that the sorting logic is explicitly defined and does not rely on implicit behavior.
-
-#### Updated Query
+Ensure that `INTERVAL` is used correctly:
 ```sql
-order by (notify_max_time IS NULL) ASC, notify_max_time DESC
+and d.from_date + INTERVAL ${ limit_day } DAY > CURRENT_DATE()
 ```
 
----
+### 6. Subquery Handling
+#### Issue
+The handling of subqueries might need optimization, as MySQL 8.0 has improved its optimizer.
+
+#### Example
+```sql
+(select count(rgu.request_group_user_no)
+ from supplier s
+ left join request_group_user rgu on rgu.supplier_no = s.supplier_no
+ where s.office_no = :office_no)
+```
+
+#### Suggested Fix
+Consider rewriting subqueries as `JOIN` statements where applicable for better performance:
+```sql
+SELECT COUNT(rgu.request_group_user_no)
+FROM supplier s
+LEFT JOIN request_group_user rgu ON rgu.supplier_no = s.supplier_no
+WHERE s.office_no = :office_no
+```
 
 ## Conclusion
-The transition from MySQL version 5.7 to 8.0 requires careful attention to SQL queries, particularly regarding NULL handling, type casting, and syntax for LIMIT and UNION operations. By implementing the suggested fixes, the code can be updated to work correctly with the new database version, ensuring functionality and performance remain intact.
+The migration from MySQL 5.7 to 8.0 necessitates careful adjustments in SQL queries to ensure compatibility. The issues highlighted in this report, along with suggested fixes, should help mitigate any potential problems during this transition. It is advisable to thoroughly test the updated queries in a development environment before deploying them to production.

@@ -1,94 +1,93 @@
-# SQL Update Report for `improvement-standards-mail-destination.util.ts`
+# Report on SQL Queries Failing After Database Upgrade from MySQL 5.7 to 8.0
 
 ## Overview
 
-This report identifies potential SQL queries in the provided TypeScript code that may fail after upgrading from MySQL version 5.7 to version 8.0. The changes in MySQL 8.0 introduce stricter SQL syntax, changes in default character sets, and other optimizations that may affect existing queries. 
+The transition from MySQL version 5.7 to 8.0 introduced several changes that can affect existing SQL queries. This report identifies the specific segments of TypeScript code that are likely failing due to incompatibility with the new database version and provides recommendations on how to fix them.
 
-### 1. Use of `NOW()` in Queries
+## Identified Issues
 
-**Problem**: The query using `sequelize.fn("NOW")` in the `getMailUserFromMailUserSession` method may fail if the default SQL mode is set to include `NO_ZERO_DATE` or other date-related modes that enforce stricter validation on date formats.
+### 1. Use of `NOW()` Function in Queries
 
-**Current Code**:
+#### Problem:
+In the `getMailUserFromMailUserSession` method, the `sequelize.fn("NOW")` function is used to retrieve the current timestamp. In MySQL 8.0, the behavior of certain SQL functions may be affected by changes in SQL mode settings.
+
+#### Current Code:
 ```ts
 mail_cersification_session_limit: {
     [Op.gt]: sequelize.fn("NOW"),
 },
 ```
 
-**Mocked Example**:
-This could be causing an issue if the `mail_cersification_session_limit` is expected to be a valid date but is not being properly validated in the context of the new SQL modes.
+#### Suggested Update:
+Instead of using `sequelize.fn("NOW")`, you can replace it with `sequelize.literal("CURRENT_TIMESTAMP")`, which is a more explicit way to get the current time.
 
-**Suggested Update**:
-To ensure compatibility, explicitly define the date format:
+#### Updated Code:
 ```ts
 mail_cersification_session_limit: {
-    [Op.gt]: sequelize.fn("CURRENT_TIMESTAMP"),
+    [Op.gt]: sequelize.literal("CURRENT_TIMESTAMP"),
 },
 ```
 
-### 2. Handling of `deletedAt` Field
+### 2. Changes in the Default SQL Mode
 
-**Problem**: The handling of the `deletedAt` field in queries might cause issues if the application uses a different approach to handle soft deletes. With MySQL 8.0, additional checks on NULL values could be stricter.
+#### Problem:
+MySQL 8.0 has stricter default SQL modes, including `STRICT_TRANS_TABLES` and `ONLY_FULL_GROUP_BY`. These modes can lead to errors if queries do not adhere to these standards.
 
-**Current Code**:
+#### Current Code:
 ```ts
-deletedAt: null,
+ImprovementStandardsMailDestination.findAll({
+    where: {
+        mail_user_mail_address: mailAddress,
+        office_no: officeNo,
+    },
+    paranoid: true,
+})
 ```
 
-**Mocked Example**:
-If `deletedAt` is not indexed or if NULL handling has changed, it may lead to performance degradation or unexpected results.
+If any of these fields are involved in aggregation or groupings without proper handling, it could cause failures.
 
-**Suggested Update**:
-Use explicit checks for soft-deleted records:
+#### Suggested Update:
+Ensure that all queries that involve conditions on columns that might have null values are handled properly. Consider adding `null` handling or ensuring that the query logic aligns with the stricter SQL mode.
+
+### 3. Use of `paranoid` Option
+
+#### Problem:
+The `paranoid` option is used in queries to filter out soft-deleted records. In MySQL 8.0, ensure that your models are correctly configured to support soft deletes.
+
+#### Current Code:
 ```ts
-deletedAt: {
-    [Op.is]: null,
-},
+paranoid: true,
 ```
 
-### 3. Transactions and Isolation Levels
+#### Suggested Update:
+Verify that the models for `ImprovementStandardsMailDestination` and `User` are configured correctly to support soft deletes. If the underlying table structure does not accommodate soft deletes, this could lead to issues.
 
-**Problem**: The transaction management in Sequelize might not be compatible with the new isolation levels introduced in MySQL 8.0. If the default isolation level is set to `REPEATABLE READ`, it may lead to deadlocks or race conditions.
+### 4. Error Handling
 
-**Current Code**:
+#### Problem:
+Error handling in Sequelize may not provide sufficient detail for debugging. The current use of `console.trace` and `console.dir` may not capture the root cause of SQL errors effectively.
+
+#### Current Code:
 ```ts
-ImprovementStandardsMailDestination.update(values, {
-    transaction: t,
-}),
-```
-
-**Mocked Example**:
-If the transaction `t` is not being properly managed, it could lead to issues with concurrent updates.
-
-**Suggested Update**:
-Ensure that transactions are properly defined and consider using `SERIALIZABLE` isolation level if necessary:
-```ts
-sequelize.transaction({ isolationLevel: Transaction.ISOLATION_LEVELS.SERIALIZABLE }, async (t) => {
-    await ImprovementStandardsMailDestination.update(values, { transaction: t });
+.catch((err) => {
+    console.trace("ApplicationErrorStackTrace");
+    console.dir(err);
+    return reject(err);
 });
 ```
 
-### 4. Potential Changes in Default Character Set
+#### Suggested Update:
+Enhance error logging to include more context about the SQL query that failed. Consider including the SQL message and stack trace.
 
-**Problem**: MySQL 8.0 defaults to `utf8mb4` character set. If the database or tables are not migrated properly, it could lead to issues when inserting or querying data with characters not supported by the previous character set.
-
-**Current Code**:
-Data insertion in `insert` and `update` methods doesn't explicitly define the character set.
-
-**Mocked Example**:
-If data being inserted contains characters not supported by the old character set, it may lead to truncation or errors.
-
-**Suggested Update**:
-Ensure that the database and tables are set to `utf8mb4`. If necessary, define character set in Sequelize models:
+#### Updated Code:
 ```ts
-sequelize.define('ImprovementStandardsMailDestination', { 
-    // other fields
-}, {
-    charset: 'utf8mb4',
-    collate: 'utf8mb4_unicode_ci',
+.catch((err) => {
+    console.error("SQL Error:", err.message);
+    console.error("SQL Query:", err.sql); // Assuming err.sql is available
+    return reject(err);
 });
 ```
 
 ## Conclusion
 
-The provided TypeScript code may encounter several issues when migrating from MySQL 5.7 to 8.0 due to stricter SQL syntax, default isolation levels, character set changes, and date handling. The suggested updates ensure that the queries will work correctly in the new version of MySQL. It is recommended to test each query after making these changes to verify compatibility and performance.
+The transition to MySQL 8.0 requires careful consideration of SQL function usage, query structure, and error handling. The identified issues should be addressed to ensure compatibility with the new version. The suggested updates will help mitigate potential errors and improve the robustness of the application.

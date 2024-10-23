@@ -1,94 +1,126 @@
-# SQL Queries Migration Report for MySQL 8.0
+# SQL Query Upgrade Report for MySQL 8.0
 
 ## Overview
-This report identifies SQL queries in the provided TypeScript code that are likely to fail due to changes in MySQL from version 5.7 to version 8.0. The report includes a description of the problem for each query, along with a mocked example and an explanation of how to update the query to ensure compatibility with the new database version.
 
-### Common Issues with MySQL 8.0
-1. **Reserved Keywords**: Some identifiers may have become reserved keywords. This can lead to syntax errors if they are used as identifiers without proper escaping.
-2. **Changes in Default SQL Modes**: MySQL 8.0 has stricter default SQL modes which can affect the behavior of queries.
-3. **Deprecation of Certain Features**: Some functions and features may have been deprecated or removed entirely.
+This report identifies SQL queries in the TypeScript code that may fail due to changes in MySQL from version 5.7 to 8.0. The main areas of concern include the use of reserved words, changes in the handling of NULL values, and deprecated functions. Each identified issue includes a description of the problem, a mocked example, and guidance on how to update the query.
 
-## Identified Failing Queries
+## Identified Issues
 
-### 1. Use of `NULL` with `NOT` in `WHERE` Clauses
-#### Problem
-In MySQL 8.0, using `NULL` in comparisons can lead to unexpected results. The expression `column IS NOT NULL` should be used instead.
+### 1. Use of `now()`
 
-#### Example
-```sql
-WHERE office_no = $office_no AND (s.deletedAt > now() OR s.deletedAt IS NULL)
-```
-
-#### Update
-Replace instances of `NULL` comparisons with `IS NULL` checks.
-```sql
-WHERE office_no = $office_no AND (s.deletedAt IS NULL OR s.deletedAt > NOW())
-```
-
-### 2. Use of `GROUP_CONCAT` with NULL Values
-#### Problem
-The result of `GROUP_CONCAT` may return `NULL` if all values are `NULL`. This behavior can lead to issues if not handled properly.
-
-#### Example
-```sql
-(select GROUP_CONCAT(oso.service_option_no) from office_service_option oso where oso.office_no = s.supplier_office_no and oso.deletedAt is null) supplier_service_option_nos
-```
-
-#### Update
-Ensure that the output is handled or replaced with a default value.
-```sql
-COALESCE((select GROUP_CONCAT(oso.service_option_no) from office_service_option oso where oso.office_no = s.supplier_office_no and oso.deletedAt is null), '') AS supplier_service_option_nos
-```
-
-### 3. Use of `IFNULL` Function
-#### Problem
-The `IFNULL` function may not behave as expected if it encounters a data type mismatch or if the logic is not clear.
-
-#### Example
-```sql
-IFNULL(( SELECT ua.role FROM user_authority ua ...), 0) administrator
-```
-
-#### Update
-Use `COALESCE` instead, which is more standard SQL and allows for more than two arguments.
-```sql
-COALESCE(( SELECT ua.role FROM user_authority ua ...), 0) AS administrator
-```
-
-### 4. Comparisons with `NOW()`
-#### Problem
-Using `NOW()` in comparisons can lead to issues with time zones and data types.
+#### Problem Description
+In MySQL 8.0, the `now()` function is still supported, but its behavior can change based on the SQL mode. If the SQL mode is set to strict or includes `NO_ZERO_DATE`, it might lead to unexpected results.
 
 #### Example
 ```sql
 AND (u.deletedAt > now() OR u.deletedAt IS NULL)
 ```
 
-#### Update
-Use `CURRENT_TIMESTAMP` instead of `NOW()` for clarity.
+#### Updated Query
+Replace `now()` with `CURRENT_TIMESTAMP`, which is more explicit and less likely to cause issues under strict SQL modes.
+
 ```sql
 AND (u.deletedAt > CURRENT_TIMESTAMP OR u.deletedAt IS NULL)
 ```
 
-### 5. Use of `LIMIT` and `OFFSET`
-#### Problem
-The `LIMIT` clause behavior has changed slightly, and care should be taken to ensure that pagination works as expected.
+---
+
+### 2. Use of `IFNULL()`
+
+#### Problem Description
+The `IFNULL()` function is supported, but it is recommended to use `COALESCE()` instead for better compatibility and readability.
 
 #### Example
 ```sql
-LIMIT ${limit} OFFSET ${offset}
+IFNULL((SELECT ua.role FROM user_authority ua ...), 0)
 ```
 
-#### Update
-Ensure that the syntax is correct and consider using `FETCH NEXT` for clarity.
+#### Updated Query
+Replace `IFNULL()` with `COALESCE()`.
+
 ```sql
-LIMIT ${limit} OFFSET ${offset} -- This syntax is still valid but ensure it's tested
+COALESCE((SELECT ua.role FROM user_authority ua ...), 0)
 ```
+
+---
+
+### 3. Reserved Words
+
+#### Problem Description
+In MySQL 8.0, certain keywords may have become reserved words. For example, `user` and `role` could lead to syntax errors if used as table or column names without proper escaping.
+
+#### Example
+```sql
+SELECT ua.role FROM user_authority ua ...
+```
+
+#### Updated Query
+Use backticks to escape reserved words.
+
+```sql
+SELECT ua.`role` FROM `user_authority` ua ...
+```
+
+---
+
+### 4. Handling of `NULL` Values
+
+#### Problem Description
+Changes in how MySQL handles `NULL` values might lead to unexpected results, particularly in comparisons and aggregations.
+
+#### Example
+```sql
+WHERE (rg.deletedAt > now() OR rg.deletedAt IS NULL)
+```
+
+#### Updated Query
+Explicitly check for `NULL` values first to avoid potential issues.
+
+```sql
+WHERE rg.deletedAt IS NULL OR rg.deletedAt > CURRENT_TIMESTAMP
+```
+
+---
+
+### 5. `GROUP_CONCAT` Behavior
+
+#### Problem Description
+In MySQL 8.0, the default maximum length for the result of `GROUP_CONCAT()` has changed. If the result exceeds this limit, it will be truncated without warning.
+
+#### Example
+```sql
+SELECT GROUP_CONCAT(oso.service_option_no) FROM office_service_option oso ...
+```
+
+#### Updated Query
+Set a higher limit for `GROUP_CONCAT()` if necessary.
+
+```sql
+SET SESSION group_concat_max_len = 1000000;  -- Adjust as needed
+SELECT GROUP_CONCAT(oso.service_option_no) FROM office_service_option oso ...
+```
+
+---
+
+### 6. JSON Functions
+
+#### Problem Description
+If the code uses JSON functions, ensure that they are compatible with MySQL 8.0, as there were changes in JSON data handling.
+
+#### Example
+```sql
+SELECT JSON_EXTRACT(data, '$.field') FROM my_table ...
+```
+
+#### Updated Query
+Check for compatibility and use the new functions if applicable.
+
+```sql
+SELECT JSON_UNQUOTE(JSON_EXTRACT(data, '$.field')) FROM my_table ...
+```
+
+---
 
 ## Conclusion
-Updating SQL queries for compatibility with MySQL 8.0 requires careful consideration of changes in SQL syntax, reserved keywords, and behaviors. The examples provided illustrate how to update the queries to work effectively in the new version. Testing should be performed to ensure that all queries return the expected results after modifications.
 
-### Next Steps
-1. Implement the changes in the codebase.
-2. Run unit tests to verify that the queries function as expected.
-3. Monitor for any unexpected behavior in the application post-deployment.
+The above issues highlight potential pitfalls when upgrading from MySQL 5.7 to 8.0. Each identified query should be updated as per the recommendations to ensure compatibility with the new database version. Testing should be performed after making these updates to validate that the application behaves as expected.

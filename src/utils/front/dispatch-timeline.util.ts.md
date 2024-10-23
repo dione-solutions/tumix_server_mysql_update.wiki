@@ -1,127 +1,100 @@
 # Report on SQL Queries Failing Due to MySQL Upgrade from 5.7 to 8.0
 
-The code provided contains several SQL queries that may have compatibility issues after upgrading from MySQL version 5.7 to version 8.0. Below is a detailed analysis of each problematic query, including suggested modifications.
+The upgrade from MySQL 5.7 to 8.0 has introduced several changes that may lead to SQL queries in the provided TypeScript code failing. Below is a detailed report on the problematic queries, their issues, and how they can be updated to work with MySQL 8.0.
 
-## 1. Variable Binding Syntax
+## 1. Use of `$variable` Syntax in Queries
 
-### Problem
-The code uses the variable binding syntax `$variable_name`, which is not supported in MySQL 8.0. Instead, named parameters should be used with `:variable_name`.
+### Problem Description:
+The SQL queries in the code are using the `$variable` syntax for binding parameters. This syntax is not supported in MySQL 8.0, which prefers the `:variable` syntax for named parameters or the `?` placeholder for positional parameters.
 
-### Example
+### Example Query:
 ```sql
--- Original Query
-WHERE c.chip_no = $chip_no
-
--- Updated Query
-WHERE c.chip_no = :chip_no
+SELECT
+  cr.contract_request_no AS contract_request_no
+FROM chip AS c
+LEFT OUTER JOIN contract_request AS cr ON cr.r_shipping_contract_no = c.shipping_contract_no AND ( cr.deletedAt > now() OR cr.deletedAt IS NULL )
+WHERE
+  c.chip_no = $chip_no
+  AND ( c.deletedAt > now() OR c.deletedAt IS NULL )
 ```
 
-### Suggested Update
-Change all occurrences of `$variable_name` to `:variable_name` in the SQL queries.
-
----
-
-## 2. Handling `now()` in Conditions
-
-### Problem
-The expression `deletedAt > now()` may yield unexpected results due to changes in the way MySQL handles time zones and default values. 
-
-### Example
+### Updated Query:
 ```sql
--- Original Query
-WHERE ( c.deletedAt > now() OR c.deletedAt IS NULL )
-
--- Updated Query
-WHERE ( c.deletedAt IS NULL OR c.deletedAt > CURRENT_TIMESTAMP )
+SELECT
+  cr.contract_request_no AS contract_request_no
+FROM chip AS c
+LEFT OUTER JOIN contract_request AS cr ON cr.r_shipping_contract_no = c.shipping_contract_no AND ( cr.deletedAt > now() OR cr.deletedAt IS NULL )
+WHERE
+  c.chip_no = :chip_no
+  AND ( c.deletedAt > now() OR c.deletedAt IS NULL )
 ```
 
-### Suggested Update
-Change all instances of `now()` to `CURRENT_TIMESTAMP`.
+### Changes Needed:
+Replace `$chip_no` with `:chip_no` in all SQL queries and ensure that the binding in the `sequelize.query` method uses named parameters.
 
----
+## 2. Changes to `now()` Function
 
-## 3. `LEFT OUTER JOIN` with `NULL` Checks
+### Problem Description:
+The `now()` function behavior has been updated in MySQL 8.0. If the queries rely on this function in a way that might conflict with the new behavior, it can lead to unexpected results.
 
-### Problem
-In MySQL 8.0, `NULL` checks in conditions that involve `LEFT OUTER JOIN` may behave differently. 
-
-### Example
+### Example Query:
 ```sql
--- Original Query
-LEFT JOIN contract_request AS cr ON cr.shipping_request_no = sc.shipping_request_no AND ( cr.deletedAt > now() OR cr.deletedAt IS NULL )
-
--- Updated Query
-LEFT JOIN contract_request AS cr ON cr.shipping_request_no = sc.shipping_request_no AND ( cr.deletedAt IS NULL OR cr.deletedAt > CURRENT_TIMESTAMP )
+AND ( c.deletedAt > now() OR c.deletedAt IS NULL )
 ```
 
-### Suggested Update
-Ensure that all `LEFT JOIN` conditions correctly check for `NULL` values as shown above.
-
----
-
-## 4. `IFNULL` Function Usage
-
-### Problem
-The `IFNULL` function is still supported, but it's good practice to use `COALESCE` for better compatibility with other SQL standards.
-
-### Example
+### Updated Query:
 ```sql
--- Original Query
-SELECT IFNULL(column_name, 'default_value') AS alias_name
-
--- Updated Query
-SELECT COALESCE(column_name, 'default_value') AS alias_name
+AND ( c.deletedAt > CURRENT_TIMESTAMP OR c.deletedAt IS NULL )
 ```
 
-### Suggested Update
-Replace `IFNULL` with `COALESCE` where applicable.
+### Changes Needed:
+Update all instances of `now()` to `CURRENT_TIMESTAMP` to ensure compatibility with MySQL 8.0.
 
----
+## 3. Handling of `LEFT OUTER JOIN` with NULL Checks
 
-## 5. Use of `UNION` with `ORDER BY`
+### Problem Description:
+MySQL 8.0 has stricter rules regarding NULL checks in JOIN conditions. Queries that rely on checking NULLs in JOINs may cause issues.
 
-### Problem
-MySQL 8.0 requires that each individual `SELECT` statement within a `UNION` must have the same number of columns.
-
-### Example
+### Example Query:
 ```sql
--- Original Query with UNION
-SELECT column1, column2 FROM table1
-UNION
-SELECT column1, column2, column3 FROM table2 -- Error: different number of columns
-
--- Updated Query
-SELECT column1, column2, NULL AS column3 FROM table1
-UNION
-SELECT column1, column2, column3 FROM table2
+LEFT OUTER JOIN contract_request AS cr ON cr.shipping_request_no = sr.shipping_request_no AND ( cr.deletedAt > now() OR cr.deletedAt IS NULL )
 ```
 
-### Suggested Update
-Ensure that each part of the `UNION` has the same number of columns.
-
----
-
-## 6. `GROUP BY` and `ORDER BY` Clause Changes
-
-### Problem
-In MySQL 8.0, `GROUP BY` and `ORDER BY` clauses are more strictly enforced. All columns in the `SELECT` statement must be either aggregated or included in the `GROUP BY` clause.
-
-### Example
+### Updated Query:
 ```sql
--- Original Query
-SELECT column1, column2 FROM table GROUP BY column1
-
--- Updated Query
-SELECT column1, MAX(column2) FROM table GROUP BY column1
+LEFT OUTER JOIN contract_request AS cr ON cr.shipping_request_no = sr.shipping_request_no AND ( cr.deletedAt IS NULL OR cr.deletedAt > CURRENT_TIMESTAMP )
 ```
 
-### Suggested Update
-Review all queries with `GROUP BY` and ensure all selected columns are either aggregated or grouped.
+### Changes Needed:
+Ensure that all JOIN conditions that check for deleted or NULL records are updated to reflect the new syntax.
 
----
+## 4. Use of `IFNULL` and `CASE WHEN`
+
+### Problem Description:
+The use of `IFNULL` and `CASE WHEN` structures should be verified for correctness as MySQL 8.0 may enforce stricter interpretations.
+
+### Example Query:
+```sql
+CASE WHEN sc.created_cargo_no IS NOT NULL THEN clp_end.postal_no
+```
+
+### Updated Query:
+```sql
+CASE WHEN sc.created_cargo_no IS NOT NULL THEN clp_end.postal_no ELSE NULL END
+```
+
+### Changes Needed:
+Review all such constructs to ensure they are complete and correctly formatted.
 
 ## Conclusion
 
-The upgrade from MySQL 5.7 to 8.0 necessitates several changes to the SQL queries used in the provided TypeScript code. The changes primarily involve updating variable binding syntax, ensuring proper handling of `NULL` values, and compliance with stricter `UNION` and `GROUP BY` rules. 
+The upgrade to MySQL 8.0 has introduced changes that require careful adjustments to the SQL queries in the provided TypeScript code. The main areas of concern are the parameter binding syntax, the use of `now()`, NULL checks in JOIN conditions, and the handling of `IFNULL` and `CASE WHEN` constructs. 
 
-To ensure complete compatibility, it is essential to rigorously test each updated query against the MySQL 8.0 database after implementing the suggested modifications.
+To ensure compatibility, it is recommended to:
+
+1. Replace `$variable` with `:variable` in all queries.
+2. Change instances of `now()` to `CURRENT_TIMESTAMP`.
+3. Review JOIN conditions for NULL checks and adjust accordingly.
+4. Ensure that all `IFNULL` and `CASE WHEN` statements are properly formatted.
+
+These updates will help ensure that the code functions correctly with MySQL 8.0 and avoids potential errors during execution.

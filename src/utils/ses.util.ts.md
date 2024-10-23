@@ -1,97 +1,101 @@
-# Report on SQL Query Failures After MySQL Upgrade from 5.7 to 8.0
+# SQL Query Compatibility Report for MySQL Upgrade (5.7 to 8.0)
 
 ## Overview
 
-The upgrade from MySQL version 5.7 to 8.0 introduces several changes that may affect existing SQL queries. This report identifies the segments of the TypeScript code that are likely to fail due to these changes, provides a description of the problems, and offers suggestions for how to update the queries to work with the new database version.
+This report identifies potential issues in the provided TypeScript code that may arise due to the upgrade from MySQL version 5.7 to version 8.0. Changes in SQL syntax, reserved keywords, and default behaviors can lead to failures in executing SQL queries. Below are the identified issues, along with their descriptions and suggestions for updates.
 
-### 1. **Use of `findAll` Method in `isBounceMailAddress`**
+---
 
-#### Problem:
-The following line in the `isBounceMailAddress` method:
-```typescript
-const result = await BounceMailRecord.findAll({ where: { mail_address: mailAddress } });
+### 1. **Query in `isBounceMailAddress` Method**
+
+#### Problem Description:
+The method `isBounceMailAddress` uses `BounceMailRecord.findAll` to query the database. If `mail_address` is a reserved keyword in MySQL 8.0, it needs to be enclosed in backticks to avoid syntax errors.
+
+#### Mocked Example:
+```sql
+SELECT * FROM BounceMailRecord WHERE mail_address = 'example@example.com';
 ```
-In MySQL 8.0, certain default behaviors related to SQL modes and reserved keywords may lead to unexpected results or errors. If `mail_address` is a reserved keyword or if the SQL mode is set to be stricter, this could cause issues.
 
 #### Suggested Update:
-Wrap the column name `mail_address` in backticks to avoid conflicts with reserved keywords:
-```typescript
-const result = await BounceMailRecord.findAll({ where: { `mail_address`: mailAddress } });
+Wrap the `mail_address` field in backticks.
+```ts
+const result = await BounceMailRecord.findAll({where: {`mail_address`: mailAddress }});
 ```
 
-### 2. **Handling of `Promise` in `sleep` Method**
+---
 
-#### Problem:
-The `sleep` method uses a `Promise` constructor with an `async` function. This is not necessary and may lead to unhandled promise rejections in newer versions of JavaScript and Node.js due to stricter handling of promises.
+### 2. **Handling of NULL Values**
+
+#### Problem Description:
+MySQL 8.0 has stricter rules for handling NULL values in comparisons. If any of the fields in your queries can be NULL, ensure that they are managed correctly. The current usage does not explicitly handle NULL values.
+
+#### Mocked Example:
+If `mail_address` can be NULL, the query:
+```sql
+SELECT * FROM BounceMailRecord WHERE mail_address = 'example@example.com';
+```
+Could fail if `mail_address` is NULL.
 
 #### Suggested Update:
-Change the `sleep` method to return a simple promise:
-```typescript
-private async sleep(msec: number) {
-    return new Promise(resolve => setTimeout(resolve, msec));
-}
+Ensure comparisons account for NULL values using `IS NULL` or `IS NOT NULL`.
+```ts
+const result = await BounceMailRecord.findAll({where: {mail_address: { [Op.or]: [mailAddress, null] }}});
 ```
 
-### 3. **Changes to `AWS SDK` SES Configuration**
+---
 
-#### Problem:
-The code updates the AWS SDK configuration multiple times, which may lead to issues in how the configurations are applied in MySQL 8.0. This could cause incorrect SES configurations if the database connection is not properly established or if the configurations are asynchronously updated.
+### 3. **Use of `findAll` Without Pagination**
+
+#### Problem Description:
+The query in the `isBounceMailAddress` method may return a large dataset if there are many bounce records. MySQL 8.0 may introduce performance penalties for queries returning large datasets without pagination.
+
+#### Mocked Example:
+```sql
+SELECT * FROM BounceMailRecord WHERE mail_address = 'example@example.com';
+```
 
 #### Suggested Update:
-Ensure that the AWS configuration is set once in the constructor and not repeatedly in each method:
-```typescript
-private constructor() {
-    this.awsSesConfig = config.awsSesConfig;
-    this.AWS.config.update(this.awsSesConfig.config); // Set once
-    this.elb = new this.AWS.ELBv2();
-    this.ses = new this.AWS.SES();
-}
+Implement pagination or limit the results.
+```ts
+const result = await BounceMailRecord.findAll({where: {mail_address: mailAddress }, limit: 1});
 ```
 
-### 4. **Potential Issues with `async/await` in Callbacks**
+---
 
-#### Problem:
-The `updateScaleCount` method contains a callback function that uses `this` but does not bind it correctly. This can lead to issues with the context of `this`, especially in newer JavaScript environments.
+### 4. **Deprecation of Certain SQL Modes**
+
+#### Problem Description:
+MySQL 8.0 has deprecated some SQL modes that were present in 5.7. If any of the queries rely on these modes, they may not function as expected.
+
+#### Mocked Example:
+If a query relied on `STRICT_TRANS_TABLES`, it may now throw an error.
 
 #### Suggested Update:
-Refactor the callback to use arrow functions or bind `this` explicitly:
-```typescript
-await this.elb.describeTargetHealth(params, (err, data) => {
-    if (err) {
-        // Handle error
-    } else {
-        // Handle success
-    }
-});
-```
-Or use an arrow function:
-```typescript
-await this.elb.describeTargetHealth(params, (err, data) => {
-    if (err) {
-        // Handle error
-    } else {
-        // Handle success
-    }
-});
+Check the SQL modes being used in your application and adjust them accordingly in the MySQL configuration.
+```sql
+SET sql_mode = 'NO_ENGINE_SUBSTITUTION'; 
 ```
 
-### 5. **Changes in SQL Modes and Strictness**
+---
 
-#### Problem:
-MySQL 8.0 introduces stricter SQL modes which may affect how null values and empty strings are handled. The following lines in the `mailSendAdvance` method:
-```typescript
-data.ccAddresses = await this.excludeBounceAddress(data.ccAddresses);
-data.bccAddresses = await this.excludeBounceAddress(data.bccAddresses);
+### 5. **Changes in JSON Functions**
+
+#### Problem Description:
+If any JSON functions were used in the database queries, MySQL 8.0 has introduced changes to how JSON is handled. Ensure that any JSON fields are accessed correctly.
+
+#### Mocked Example:
+```sql
+SELECT JSON_EXTRACT(data, '$.key') FROM BounceMailRecord WHERE mail_address = 'example@example.com';
 ```
-If `data.ccAddresses` or `data.bccAddresses` are `null` or contain empty strings, this could lead to issues in queries.
 
 #### Suggested Update:
-Ensure that these arrays are initialized properly:
-```typescript
-data.ccAddresses = await this.excludeBounceAddress(data.ccAddresses || []);
-data.bccAddresses = await this.excludeBounceAddress(data.bccAddresses || []);
+Update the usage of JSON functions to conform with the new syntax.
+```sql
+SELECT JSON_UNQUOTE(JSON_EXTRACT(data, '$.key')) FROM BounceMailRecord WHERE mail_address = 'example@example.com';
 ```
+
+---
 
 ## Conclusion
 
-The migration from MySQL 5.7 to 8.0 requires careful attention to SQL queries and configurations in the code. By implementing the suggested updates, you can ensure that the application continues to function correctly with the new database version. Make sure to test all changes thoroughly in a staging environment before deploying to production.
+The migration from MySQL 5.7 to 8.0 may introduce several issues related to SQL syntax, reserved keywords, and stricter handling of NULL values. The above suggestions provide a pathway to ensure compatibility with the new database version. Testing each query after applying these changes is essential to ensure the application functions as expected.

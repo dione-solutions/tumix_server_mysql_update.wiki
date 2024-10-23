@@ -1,114 +1,95 @@
 # SQL Query Update Report for MySQL 8.0 Compatibility
 
 ## Overview
-The following report identifies the SQL queries within the TypeScript code that may fail due to changes in MySQL version 8.0. The changes in MySQL 8.0 include stricter SQL modes, changes to default character sets, and improvements in handling of NULL values. The queries identified below need to be updated to ensure compatibility with the new version.
+With the upgrade from MySQL 5.7 to 8.0, certain SQL syntax and behaviors have changed. This report identifies segments of the provided TypeScript code that may fail due to these changes and provides suggestions for updating the queries.
 
----
+## Identified Issues and Fixes
 
-## Identified Issues
+### 1. Use of `GROUP_CONCAT` Without Explicit Length
+**Problem:**
+In MySQL 8.0, the default maximum length for `GROUP_CONCAT` results is 1024 characters. If the concatenated results exceed this length, they will be truncated, potentially leading to data loss.
 
-### 1. Use of `GROUP_CONCAT` with NULL Handling
-
-#### Problem
-In MySQL 8.0, the behavior of `GROUP_CONCAT` can result in NULL values being treated differently. If any of the values being concatenated are NULL, the entire result may be NULL, which can lead to unexpected results.
-
-#### Example
+**Example Query:**
 ```sql
-SELECT GROUP_CONCAT(c.item_short_name ORDER BY c.item_category_no)
-FROM item_category c
-WHERE c.item_category_no IS NULL;
+(select GROUP_CONCAT(oso.service_option_no) from office_service_option oso where oso.office_no = o.office_no and oso.deletedAt is null)
 ```
 
-#### Suggested Update
-Ensure that NULL values are handled effectively when using `GROUP_CONCAT`. Use `COALESCE` to convert NULLs to an empty string or appropriate default value.
+**Suggested Fix:**
+Explicitly define the maximum length for `GROUP_CONCAT`. Use `SET SESSION group_concat_max_len = <desired_length>;` before running the query or specify a length in the `GROUP_CONCAT` function.
 
+**Updated Query:**
 ```sql
-SELECT GROUP_CONCAT(COALESCE(c.item_short_name, '') ORDER BY c.item_category_no)
-FROM item_category c
-WHERE c.item_category_no IS NULL;
+(select GROUP_CONCAT(oso.service_option_no SEPARATOR ',') from office_service_option oso where oso.office_no = o.office_no and oso.deletedAt is null)
 ```
 
----
+### 2. Use of `now()` Function
+**Problem:**
+The `now()` function returns the current date and time in MySQL. If the database is set to a strict mode, comparisons involving `now()` may fail if the date is not in the expected format.
 
-### 2. Use of `FIND_IN_SET` with NULL Values
-
-#### Problem
-The `FIND_IN_SET` function's behavior may be affected by NULL values in MySQL 8.0. If any of the values being searched are NULL, the result may be NULL, which can lead to unexpected filtering.
-
-#### Example
+**Example Query:**
 ```sql
-WHERE FIND_IN_SET($item_category_no, pride_item_category_no)
+and (r.deletedAt > now() or r.deletedAt is null)
 ```
 
-#### Suggested Update
-Add a check to ensure that the column being searched is not NULL before using `FIND_IN_SET`.
+**Suggested Fix:**
+Use `CURRENT_TIMESTAMP` instead of `now()`, as it is more consistent and preferred in MySQL 8.0.
 
+**Updated Query:**
 ```sql
-WHERE pride_item_category_no IS NOT NULL AND FIND_IN_SET($item_category_no, pride_item_category_no)
+and (r.deletedAt > CURRENT_TIMESTAMP or r.deletedAt is null)
 ```
 
----
+### 3. Use of `FIND_IN_SET`
+**Problem:**
+The `FIND_IN_SET` function may not behave as expected if the underlying data contains null values or is improperly indexed.
 
-### 3. Use of `NOW()` in WHERE Conditions
-
-#### Problem
-The use of `NOW()` in WHERE conditions may lead to issues with the newer SQL modes that enforce stricter evaluation of date and time comparisons.
-
-#### Example
+**Example Query:**
 ```sql
-WHERE (r.deletedAt > NOW() OR r.deletedAt IS NULL)
+and FIND_IN_SET( $item_category_no, pride_item_category_no)
 ```
 
-#### Suggested Update
-Consider replacing `NOW()` with `CURRENT_TIMESTAMP` which is the preferred method in MySQL 8.0. Additionally, ensure that the `deletedAt` field is indexed for better performance.
+**Suggested Fix:**
+Ensure that the column `pride_item_category_no` contains valid comma-separated values and consider indexing it or using a proper join instead of `FIND_IN_SET`.
 
+**Updated Query:**
+Consider refactoring this logic to use a proper join instead of `FIND_IN_SET`:
 ```sql
-WHERE (r.deletedAt > CURRENT_TIMESTAMP OR r.deletedAt IS NULL)
+JOIN pride_item_category p ON FIND_IN_SET(p.item_category_no, pride_item_category_no)
 ```
 
----
+### 4. Bind Parameter Syntax
+**Problem:**
+The older `$parameter` syntax for bind parameters may not be compatible with the latest Sequelize and MySQL connector versions.
 
-### 4. Handling of `$bind` Variables
-
-#### Problem
-The use of `$bind` variables may lead to confusion in MySQL 8.0, especially if the variable names conflict with reserved keywords or if they are not properly defined.
-
-#### Example
+**Example Query:**
 ```sql
-WHERE office_no = $office_no
+where r.request_group_no = $request_group_no
 ```
 
-#### Suggested Update
-Use a more explicit syntax for binding variables to avoid confusion. Sequelize allows for named parameters, so ensure that they are defined properly in the binding context.
+**Suggested Fix:**
+Use the `:parameter` syntax for bind parameters instead.
 
-```ts
-const bind = {
-    office_no: officeNo,
-    request_group_no: requestGroupNo,
-    // more bindings...
-};
-
-sequelize.query(sql, {
-    type: QueryTypes.SELECT,
-    bind: bind,
-});
-```
-
----
-
-### 5. Changes in Default Character Set
-
-#### Problem
-MySQL 8.0 changes the default character set to `utf8mb4`. If the database or tables were created with the old default, this can lead to character set issues, especially with string comparisons.
-
-#### Suggested Update
-Ensure that all tables and columns are set to use `utf8mb4` for compatibility with MySQL 8.0. Update the database schema if necessary.
-
+**Updated Query:**
 ```sql
-ALTER TABLE your_table_name CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+where r.request_group_no = :request_group_no
 ```
 
----
+### 5. Handling of `deletedAt` Fields
+**Problem:**
+The handling of soft-deleted records may require more explicit checks in MySQL 8.0. 
+
+**Example Query:**
+```sql
+and (r.deletedAt > now() or r.deletedAt is null)
+```
+
+**Suggested Fix:**
+Consider using `IS NULL` checks consistently, as this may yield clearer results.
+
+**Updated Query:**
+```sql
+and (r.deletedAt IS NULL OR r.deletedAt > CURRENT_TIMESTAMP)
+```
 
 ## Conclusion
-The above updates are necessary to maintain compatibility with MySQL 8.0 and to ensure that the application behaves as expected. It is crucial to thoroughly test each query after making the suggested changes to verify that the expected results are returned.
+The provided TypeScript code contains several SQL queries that may fail under MySQL 8.0 due to changes in behavior and syntax. By updating the queries as outlined in this report, compatibility with the new database version can be ensured. Testing should be conducted after implementing these changes to confirm that all queries return the expected results.

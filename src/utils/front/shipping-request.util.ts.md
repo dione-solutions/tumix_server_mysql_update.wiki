@@ -9,76 +9,70 @@ The code provided interacts with a MySQL database using Sequelize ORM. After the
 In MySQL 8.0, certain keywords that were previously non-reserved might now be reserved. This can result in syntax errors if these keywords are used as identifiers (e.g., table names, column names).
 
 #### Example Issue
-If any of the identifiers in the `ShippingRequest` model (like `user`, `group`, `order`, etc.) are now reserved, the following code might fail:
-```ts
-ShippingRequest.create(createValues, { transaction: t });
-```
+If any of the identifiers in the `ShippingRequest` model (like `user`, `order`, `status`, etc.) are now reserved keywords, queries will fail.
 
 #### Solution
-To avoid conflicts with reserved keywords, enclose any identifiers that might be reserved in backticks. For instance:
-```ts
-ShippingRequest.create(createValues, { transaction: t });
-```
-Ensure that all model attributes are wrapped in backticks where necessary in the model definition.
+- **Wrap Identifiers in Backticks**: Modify the model definition and any raw queries to use backticks around potentially reserved keywords.
 
-### 2. Strict SQL Mode
-MySQL 8.0 has stricter default SQL modes compared to 5.7, which can lead to errors when inserting or updating data that does not conform to the defined types or constraints.
+**Mocked Example:**
+```ts
+// Before
+createValues["user_no"] = values["user_no"]; // If 'user' is reserved
+
+// After
+createValues["`user_no`"] = values["user_no"];
+```
+
+### 2. Default Values and NULL Handling
+MySQL 8.0 has stricter rules regarding default values and NULL handling. If any of the columns in the `ShippingRequest` table do not have a default value and are not nullable, inserting a record without providing a value for these columns will fail.
 
 #### Example Issue
-If the `createValues` object contains properties that violate constraints (e.g., inserting a NULL value into a NOT NULL column), the following code will fail:
-```ts
-createValues["created_user_no"] = values["user_no"];
-```
+If `created_office_no` or `created_user_no` does not have a default value and is not nullable, creating a shipping request without these values will cause an error.
 
 #### Solution
-Ensure that all necessary fields are populated and that the data types match the expected types in the database schema. Add validation checks before attempting to create a record:
-```ts
-if (!createValues["created_user_no"]) {
-    throw new Error("User number cannot be null.");
-}
+- **Ensure Default Values**: Update the database schema to ensure that all necessary columns have appropriate default values or are nullable.
+
+**Mocked Example:**
+```sql
+ALTER TABLE shipping_request
+MODIFY created_office_no INT DEFAULT NULL;
 ```
 
 ### 3. Data Type Changes
-MySQL 8.0 has introduced new data types and deprecated some old ones. Ensure that the data types used in the Sequelize model definitions align with the database schema.
+MySQL 8.0 has introduced new data types and deprecated some old ones. Ensure that the data types used in the Sequelize model match those defined in the MySQL database.
 
 #### Example Issue
-If `start_datetime` and `end_datetime` are defined as `DATETIME` in the model, but the application is trying to insert a string instead of a date object, it will fail:
-```ts
-createValues["start_datetime"] = values["from_date"]; // Ensure this is a Date object
-```
+If `start_datetime` and `end_datetime` are defined as `DATETIME` in the database but are being treated as strings in the application, this can cause issues.
 
 #### Solution
-Convert date strings to Date objects before using them in the `createValues`:
+- **Verify Data Types**: Check the model definitions and ensure they align with the database schema. Use Sequelize data types appropriately.
+
+**Mocked Example:**
 ```ts
-createValues["start_datetime"] = new Date(values["from_date"]);
-createValues["end_datetime"] = new Date(values["to_date"]);
+// Before
+start_datetime: {
+    type: DataTypes.STRING, // Incorrect type
+},
+
+// After
+start_datetime: {
+    type: DataTypes.DATE, // Correct type
+},
 ```
 
-### 4. Transaction Handling Changes
-The way transactions are handled may have slight changes. Ensure that the transaction is correctly passed and managed.
+### 4. SQL Modes
+MySQL 8.0 has different default SQL modes, which can affect how queries are parsed and executed. This may lead to unexpected behavior if strict modes are enabled.
 
 #### Example Issue
-If the transaction is not properly handled, the following code may lead to uncommitted changes or errors:
-```ts
-return new Promise((resolve, reject) => {
-    ShippingRequest.create(createValues, { transaction: t });
-});
-```
+If `STRICT_TRANS_TABLES` mode is enabled, inserting invalid data will raise an error instead of warning.
 
 #### Solution
-Use `async/await` syntax for cleaner transaction management and error handling:
-```ts
-public static async createShippingRequest(createValues: any, t: Transaction): Promise<any> {
-    try {
-        const result = await ShippingRequest.create(createValues, { transaction: t });
-        return result;
-    } catch (err) {
-        console.trace('ApplicationErrorStackTrace');
-        console.dir(err);
-        throw err; // Re-throw the error for further handling
-    }
-}
+- **Check SQL Modes**: Review the SQL modes configured in the MySQL server and adjust the application logic to handle strict mode cases.
+
+**Mocked Example:**
+```sql
+SET sql_mode = '';
 ```
 
 ## Conclusion
-The transition from MySQL 5.7 to 8.0 necessitates careful review and updating of SQL queries and data handling practices in the code. Following the recommendations outlined above will help ensure that the application remains functional and performs optimally under the new database version. It is also advisable to run comprehensive tests after making these updates to confirm that the application behaves as expected.
+The migration from MySQL 5.7 to 8.0 can introduce several issues related to reserved keywords, default values, data types, and SQL modes. It is essential to review the SQL queries generated by the Sequelize ORM and ensure that they comply with the new rules in MySQL 8.0. By implementing the suggested solutions, the application should function correctly with the updated database version.

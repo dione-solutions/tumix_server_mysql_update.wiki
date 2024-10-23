@@ -1,90 +1,111 @@
-# SQL Query Update Report for Migration from MySQL 5.7 to 8.0
+# SQL Query Compatibility Report for Migration from MySQL 5.7 to 8.0
 
 ## Overview
-The provided TypeScript code interacts with a MySQL database using Sequelize. Following the upgrade from MySQL 5.7 to 8.0, certain SQL queries may fail due to changes in SQL syntax, reserved words, or behavior of functions. This report identifies these issues and provides updates for each failing SQL query.
+The migration from MySQL 5.7 to 8.0 introduces several changes that may affect existing SQL queries. This report identifies the failing SQL queries in the provided TypeScript code and outlines the necessary modifications to ensure compatibility with MySQL 8.0.
 
----
+### 1. Query in `getMmPlace` Method
 
-## 1. SQL Query in `getMmPlace` Method
-
-### Problem Description
-The following SQL query in the `getMmPlace` method may fail due to changes in how MySQL handles the `NOW()` function in version 8.0, specifically regarding its use with the `deletedAt` field in the `WHERE` clause.
-
-### Original Query Segment
+#### Failing SQL Query
 ```sql
-AND ( clpMIN.deletedAt > NOW() OR clpMIN.deletedAt IS NULL )
+SELECT
+    q.cargo_no,
+    clpFr.cargo_load_place_no from_cargo_load_place_no,
+    clpFr.load_date from_load_date,
+    clpTo.cargo_load_place_no to_cargo_load_place_no,
+    clpTo.load_date to_load_date
+FROM cargo q
+JOIN cargo_load_place AS clpFr ON
+    clpFr.cargo_no = q.cargo_no
+    AND
+    clpFr.cargo_load_place_no = (
+        SELECT
+            clpMIN.cargo_load_place_no
+        FROM
+            cargo_load_place clpMIN
+        WHERE
+            clpMIN.cargo_no = q.cargo_no
+            AND
+            clpMIN.load_place_type = 1
+            AND
+            ( clpMIN.deletedAt > NOW() OR clpMIN.deletedAt IS NULL )
+        ORDER BY clpMIN.load_sort_no ASC
+        LIMIT 1
+    )
+JOIN cargo_load_place AS clpTo ON
+    clpTo.cargo_no = q.cargo_no
+    AND
+    clpTo.cargo_load_place_no = (
+        SELECT
+            clpMAX.cargo_load_place_no
+        FROM
+            cargo_load_place clpMAX
+        WHERE
+            clpMAX.cargo_no = q.cargo_no
+            AND
+            clpMAX.load_place_type = 2
+            AND
+            ( clpMAX.deletedAt > NOW() OR clpMAX.deletedAt IS NULL )
+        ORDER BY clpMAX.load_sort_no DESC
+        LIMIT 1
+    )
+WHERE q.cargo_no = $cargo_no
 ```
 
-### Issues
-- The `NOW()` function could behave differently in version 8.0, particularly with respect to time zones or default values.
-- If `deletedAt` is a `DATETIME` column, comparing it with `NOW()` directly may lead to unexpected results if the time zone settings are not properly handled.
+#### Issue
+In MySQL 8.0, the handling of `deletedAt` checks might cause issues if the `deletedAt` column has a default value or if the column is not indexed properly. The query also uses `NOW()`, which may not behave as expected in certain contexts due to changes in time zone handling.
 
-### Suggested Update
-Replace `NOW()` with `CURRENT_TIMESTAMP`, which is more standard and less prone to issues related to time zones.
+#### Suggested Modification
+Replace the `NOW()` function with `CURRENT_TIMESTAMP`, and ensure that you handle the `deletedAt` check properly. Consider using a more explicit condition to avoid ambiguity.
 
-### Updated Query Segment
+#### Mocked Example
 ```sql
-AND ( clpMIN.deletedAt > CURRENT_TIMESTAMP OR clpMIN.deletedAt IS NULL )
+WHERE (clpMIN.deletedAt IS NULL OR clpMIN.deletedAt > CURRENT_TIMESTAMP)
 ```
 
----
+### 2. Use of `paranoid` in Sequelize Queries
 
-## 2. Use of `$` for Bind Parameters
-
-### Problem Description
-The use of `$parameter` style for bind parameters in Sequelize may not be compatible with MySQL 8.0. The preferred syntax is to use `?` placeholders and pass the parameters in an array.
-
-### Original Query Segment
-```sql
-where q.cargo_no = $cargo_no
-```
-
-### Issues
-- The `$` syntax for parameter binding may not be recognized, leading to syntax errors.
-
-### Suggested Update
-Change the bind parameter syntax to use `?` placeholders.
-
-### Updated Query Segment
-```sql
-where q.cargo_no = ?
-```
-
-### Updated Binding in Sequelize Call
+#### Failing Code Segment
 ```ts
-const bind = [cargoNo];
+const clpInfo = await CargoLoadPlace.findOne({
+    where: {
+        cargo_load_place_no: clpno,
+    },
+    paranoid: false,
+});
 ```
 
-### Updated Sequelize Query Call
+#### Issue
+The use of `paranoid: false` is generally fine, but if the table structure has changed (for example, the default behavior of soft deletes), you may need to ensure that your queries correctly account for this. 
+
+#### Suggested Modification
+Ensure that the model definition for `CargoLoadPlace` correctly reflects the `paranoid` option based on your application’s requirements. If you need to explicitly disable soft deletes, the current approach is valid. Otherwise, consider removing `paranoid: false`.
+
+### 3. Handling of Transactions
+
+#### Failing Code Segment
 ```ts
-sequelize.query(sql, {
-  type: QueryTypes.SELECT,
-  replacements: bind,
-})
+public static deleteOperationOrder(dispatchDate: Date, operationOrderData: OperationOrderData, tran: Transaction): Promise<boolean> {
+    // ...
+}
 ```
 
----
+#### Issue
+If the transaction handling has changed in Sequelize or the underlying MySQL database, ensure that transactions are correctly committed or rolled back. The provided code doesn’t seem to handle the transaction.
 
-## 3. Use of `paranoid: false`
+#### Suggested Modification
+Make sure to use the `transaction` option in your queries to ensure that they are executed within the context of the transaction.
 
-### Problem Description
-While the `paranoid` option is still supported, its behavior with soft deletes may change in version 8.0. Ensure that the `deletedAt` column is correctly indexed and that the soft delete logic aligns with the new behavior.
+#### Mocked Example
+```ts
+await OperationOrder.destroy({
+    where: {
+        operation_order_no: oldi.operation_order_no,
+    },
+    transaction: tran, // Ensure the transaction is passed
+});
+```
 
-### Suggested Update
-Review the logic that employs the `paranoid` option to ensure it aligns with the intended behavior after the update.
+### Conclusion
+The migration from MySQL 5.7 to 8.0 may introduce several compatibility issues due to changes in SQL behavior, especially regarding date functions and soft delete handling. The suggested modifications should help ensure that the existing queries in the provided TypeScript code work correctly with the new database version. 
 
-### Example Update
-If the logic relies heavily on soft deletes, consider explicitly checking for non-null values in the `deletedAt` column where necessary.
-
----
-
-## Summary of Changes
-
-1. **Replace `NOW()` with `CURRENT_TIMESTAMP`** in the `getMmPlace` method.
-2. **Change bind parameter syntax from `$cargo_no` to `?`** and use `replacements` in the Sequelize query call.
-3. **Review the use of `paranoid: false`** and ensure it aligns with the intended soft delete behavior.
-
----
-
-## Conclusion
-These updates should help resolve compatibility issues arising from the migration from MySQL 5.7 to 8.0. It is recommended to thoroughly test the application after making these changes to ensure all functionalities work as expected.
+Test all changes in a development environment before deploying to production to ensure that the application behaves as expected.

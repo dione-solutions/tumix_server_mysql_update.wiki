@@ -4,92 +4,81 @@
 
 The provided TypeScript code interacts with a MySQL database and contains several SQL queries. After upgrading the database from version 5.7 to 8.0, some of these queries have begun to fail. This report identifies the problematic queries, describes the issues, and provides solutions to update them for compatibility with the new MySQL version.
 
-## Identified Issues and Solutions
+## Identified Issues
 
-### 1. Use of `IN (:driverNumbers)` with Bind Variables
+### 1. Use of `IN (:driverNumbers)`
 
-**Problem**: In MySQL 8.0, the handling of bind variables in `IN` clauses has become stricter. When using arrays, the syntax may lead to unexpected results or errors.
+**Problem**: The use of the `IN` clause with a named parameter (e.g., `:driverNumbers`) can lead to issues if `driverNumbers` is an array or a collection of values. In MySQL 8.0, the handling of such parameters may involve stricter type-checking.
 
-**Affected Queries**:
-- `getCallList`
-- `getCallListForBefore`
-- `getCallListForAfter`
-
-**Current SQL Example**:
+**Example**:
 ```sql
 AND ed.tumix_driver_no IN (:driverNumbers)
 ```
 
-**Solution**: Convert the array of driver numbers into a comma-separated string or use the `bind` option with `sequelize` to handle the array correctly.
+**Solution**: Use the `?` placeholder instead and pass the array as a separate argument. The Sequelize library will handle the conversion appropriately.
 
-**Updated SQL Example**:
-```ts
-const sql = `
-  ...
-  AND ed.tumix_driver_no IN (:...driverNumbers)
-  ...
-`;
-```
-
-### 2. Use of `NOW()` in Update Statements
-
-**Problem**: The use of `NOW()` in the `UPDATE` statement may not be compatible with the new version if the SQL mode has changed. 
-
-**Affected Query**:
-- `clearRollcallDriveRecBaseForDailyReport`
-
-**Current SQL Example**:
+**Updated Query**:
 ```sql
-,updatedAt = NOW()
+AND ed.tumix_driver_no IN (:...driverNumbers)
 ```
 
-**Solution**: Replace `NOW()` with `CURRENT_TIMESTAMP` or use a parameter for the current time.
+### 2. Use of `DATE_FORMAT` with `CONCAT`
 
-**Updated SQL Example**:
-```ts
+**Problem**: The use of `DATE_FORMAT` inside a `CONCAT` function can produce unexpected results if the data types or formats are not compatible. MySQL 8.0 has introduced stricter data type handling.
+
+**Example**:
+```sql
+DATE_FORMAT(CONCAT(DATE_FORMAT(${params.rollcallItem1},'%Y/%m/%d'), ' ', TIME_FORMAT(${params.rollcallItem2},'%H:%i')), '%Y/%m/%d %H:%i')
+```
+
+**Solution**: Ensure that both `rollcallItem1` and `rollcallItem2` are properly formatted as `DATETIME` or `TIMESTAMP` before using them in `DATE_FORMAT`.
+
+**Updated Query**:
+```sql
+DATE_FORMAT(CONCAT(${params.rollcallItem1}, ' ', ${params.rollcallItem2}), '%Y/%m/%d %H:%i')
+```
+
+### 3. Use of `NOW()`
+
+**Problem**: The `NOW()` function is still valid in MySQL 8.0, but its usage in updates should be carefully considered as it may lead to timezone issues depending on server settings.
+
+**Example**:
+```sql
+, updatedAt = NOW()
+```
+
+**Solution**: If timezone consistency is critical, consider using `CURRENT_TIMESTAMP` instead, or explicitly setting the timezone in the application.
+
+**Updated Query**:
+```sql
 , updatedAt = CURRENT_TIMESTAMP
 ```
 
-### 3. Use of `$` for Bind Variables
+### 4. Use of `$` for Bind Parameters
 
-**Problem**: The use of `$` for bind variables in the SQL query is not supported in MySQL 8.0. It expects `:` instead.
+**Problem**: In the `selectOperationsScheduleLaborRegulations` method, the use of `$` for bind parameters is not supported in Sequelize.
 
-**Affected Query**:
-- `selectOperationsScheduleLaborRegulations`
-
-**Current SQL Example**:
+**Example**:
 ```sql
 WHERE oslr.driver_no = $driver_no
 ```
 
-**Solution**: Change the syntax to use `:` for bind variables.
+**Solution**: Replace `$` with `:` to match Sequelize's syntax for named parameters.
 
-**Updated SQL Example**:
-```ts
+**Updated Query**:
+```sql
 WHERE oslr.driver_no = :driver_no
 ```
 
-### 4. Potential Issues with `DATE_FORMAT` and Date Handling
+## Summary of Updates
 
-**Problem**: The handling of date formats may produce unexpected results due to changes in the SQL mode that affect strictness of date formats in MySQL 8.0.
+Here’s a summary of the updates needed:
 
-**Affected Queries**:
-- All queries utilizing `DATE_FORMAT`
-
-**Current SQL Example**:
-```sql
-DATE_FORMAT(${params.rollcallItem1},'%Y/%m/%d %H:%i') AS rollcall_datetime
-```
-
-**Solution**: Ensure that the date formats match the expected formats in MySQL 8.0. If necessary, consider using `CAST` or `CONVERT` functions to ensure compatibility.
-
-**Updated SQL Example**:
-```sql
-CAST(${params.rollcallItem1} AS DATETIME) AS rollcall_datetime
-```
+1. **Change `IN (:driverNumbers)` to `IN (:...driverNumbers)`** for handling arrays correctly.
+2. **Ensure proper formatting in `DATE_FORMAT`** to avoid type issues.
+3. **Replace `NOW()` with `CURRENT_TIMESTAMP`** for better timezone handling.
+4. **Change `$driver_no` to `:driver_no`** for parameter binding compatibility.
 
 ## Conclusion
 
-After upgrading to MySQL 8.0, the provided TypeScript code requires several updates to ensure compatibility with the new SQL standards and practices. The identified issues primarily revolve around stricter handling of bind variables, date formats, and SQL function usage. The suggested updates should resolve the failures and allow the application to function correctly with the new database version. 
-
-Make sure to thoroughly test each query after implementing the changes to confirm that they work as expected in the upgraded database environment.
+By implementing these changes, the SQL queries in the TypeScript code will be more compatible with MySQL 8.0, addressing issues stemming from stricter type-checking and parameter handling. It is advisable to thoroughly test these updates in a staging environment before deploying them to production.

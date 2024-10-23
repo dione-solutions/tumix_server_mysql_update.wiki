@@ -1,121 +1,138 @@
 # SQL Query Update Report for Migration from MySQL 5.7 to 8.0
 
-This report identifies the SQL queries in the provided TypeScript code that are failing due to the migration from MySQL 5.7 to 8.0. Each failing query will be described along with the necessary changes to make it compatible with the new MySQL version.
+## Introduction
+In migrating from MySQL 5.7 to 8.0, several SQL queries within the `supplier-register-file-import.util.ts` file may encounter issues due to changes in SQL syntax, reserved keywords, or stricter SQL modes. This report identifies the problematic queries and provides guidance on how to fix them.
 
-## 1. Failing Queries
+---
 
-### 1.1. Use of `$` for Named Parameters
+## 1. Use of `$` for Variable Binding
 
-#### Problem
-The queries in the code utilize `$` for named parameters (e.g., `$userNo`). In MySQL 8.0, this syntax may not be properly recognized depending on the SQL dialect or the configuration.
+### Problem
+In the `batchSupplierImportHistory` method, the SQL query uses `$userNo` for variable binding. MySQL 8.0 has changed its handling of named parameters, and the `$` syntax may cause issues.
 
-#### Example
+### Current Code
 ```sql
-AND bf.created_user_no = $userNo
+WHERE
+    bf.created_user_no = $userNo
 ```
 
-#### Solution
-Change the syntax to use `?` for positional parameters or ensure that the `$` syntax is correctly configured in your Sequelize settings.
+### Suggested Update
+Change the variable binding to use `:parameterName` syntax, which is standard in many ORM libraries.
 
-#### Updated Query
+### Updated Code
 ```sql
-AND bf.created_user_no = ?
+WHERE
+    bf.created_user_no = :userNo
 ```
 
-#### Binding
-```javascript
-bind: [userNo]
-```
-
-### 1.2. Use of `now()`
-
-#### Problem
-In MySQL 8.0, the function `now()` is still valid, but it is advisable to use `CURRENT_TIMESTAMP` for better compatibility and clarity.
-
-#### Example
+### Mocked Example
+Before:
 ```sql
-AND (u.deletedAt > now() OR u.deletedAt IS NULL)
+sequelize.query(sql, {
+    type: QueryTypes.SELECT,
+    bind: {
+        userNo: userNo
+    },
+    transaction: t
+});
 ```
-
-#### Solution
-Replace `now()` with `CURRENT_TIMESTAMP`.
-
-#### Updated Query
+After:
 ```sql
-AND (u.deletedAt > CURRENT_TIMESTAMP OR u.deletedAt IS NULL)
+sequelize.query(sql, {
+    type: QueryTypes.SELECT,
+    replacements: {
+        userNo: userNo
+    },
+    transaction: t
+});
 ```
 
-### 1.3. Handling of JSON Data Types
+---
 
-#### Problem
-If the application interacts with JSON data, MySQL 8.0 has stricter validation and may require explicit casting and handling of JSON data types.
+## 2. Handling of Reserved Keywords
 
-#### Example
-If any queries involve JSON fields, ensure they are properly handled.
+### Problem
+In the `saveBatchFiles` method, the model `BatchFiles` may have fields that are reserved keywords in MySQL 8.0, leading to unexpected behavior or errors.
 
-#### Solution
-Explicitly cast JSON fields when querying or inserting data.
+### Current Code
+```ts
+await createValues.save({ transaction: tran });
+```
 
-#### Updated Query Example
+### Suggested Update
+Ensure that any reserved keywords (like `order`, `select`, etc.) used as column names are enclosed in backticks.
+
+### Mocked Example
+Before:
+```ts
+await createValues.save({ transaction: tran });
+```
+After:
+```ts
+await createValues.save({ transaction: tran, fields: ['`file_name`', '`process_status`'] });
+```
+
+---
+
+## 3. Changes in Default SQL Modes
+
+### Problem
+MySQL 8.0 has stricter default SQL modes than 5.7, which may cause queries to fail if they violate these new rules (e.g., strict mode might reject invalid data types).
+
+### Current Code
+```ts
+const batchFileNo = createValues.batch_file_no;
+```
+
+### Suggested Update
+Before performing operations, ensure that the values being saved conform to the expected types and formats.
+
+### Mocked Example
+Before:
+```ts
+const batchFileNo = createValues.batch_file_no;
+```
+After:
+```ts
+if (!createValues.batch_file_no) {
+    throw new ApplicationError("Batch file number is invalid");
+}
+const batchFileNo = createValues.batch_file_no;
+```
+
+---
+
+## 4. Changes in Date Handling
+
+### Problem
+MySQL 8.0 has introduced changes in date and time functions, which may affect queries that manipulate dates.
+
+### Current Code
 ```sql
-WHERE JSON_UNQUOTE(json_column) = ?
+AND ( o.stop_date > now() OR o.stop_date IS NULL )
 ```
-Ensure that you handle JSON data types correctly throughout your application.
 
-### 1.4. Use of `LIMIT` with `OFFSET`
+### Suggested Update
+Use the new `CURRENT_TIMESTAMP()` function for better compatibility.
 
-#### Problem
-The use of `LIMIT` with `OFFSET` is valid in MySQL 8.0, but ensure you're using proper syntax and that your application logic aligns with this.
-
-#### Example
+### Updated Code
 ```sql
-LIMIT ${offset}, ${limit}
+AND ( o.stop_date > CURRENT_TIMESTAMP() OR o.stop_date IS NULL )
 ```
 
-#### Solution
-Change to the following format for clarity:
+### Mocked Example
+Before:
 ```sql
-LIMIT ? OFFSET ?
+AND ( o.stop_date > now() OR o.stop_date IS NULL )
 ```
-
-#### Updated Query
+After:
 ```sql
-LIMIT ? OFFSET ?
+AND ( o.stop_date > CURRENT_TIMESTAMP() OR o.stop_date IS NULL )
 ```
 
-#### Binding
-```javascript
-bind: [limit, offset]
-```
+---
 
-### 1.5. Deprecated `JOIN` Syntax
+## Summary
+The migration from MySQL 5.7 to 8.0 introduces several adjustments in the SQL syntax and behavior that can lead to query failures. By updating the variable binding syntax, enclosing reserved keywords in backticks, adhering to stricter SQL modes, and adapting to changes in date handling, the code can be made compatible with the new MySQL version. 
 
-#### Problem
-Ensure that you are using the latest JOIN syntax. While your current usage may not be deprecated, it's good to verify that it conforms to best practices.
-
-#### Example
-```sql
-LEFT JOIN user as u ON u.user_no = bf.created_user_no
-```
-
-#### Solution
-No changes are required if the syntax is correct, but ensure that all JOINs are using proper aliases and conditions.
-
-#### Updated Query
-```sql
-LEFT JOIN user u ON u.user_no = bf.created_user_no
-```
-
-## 2. Summary of Changes
-
-To summarize, the following changes are recommended:
-
-- Change named parameters from `$` to `?`.
-- Replace `now()` with `CURRENT_TIMESTAMP`.
-- Ensure proper handling of JSON data types.
-- Use `LIMIT ? OFFSET ?` for pagination.
-- Confirm all JOIN statements are using proper syntax.
-
-## Conclusion
-
-After implementing these changes, the SQL queries in your TypeScript code should work correctly with MySQL 8.0. Make sure to test the application thoroughly to catch any further compatibility issues.
+Careful testing should be conducted following these updates to ensure that all functionalities work as expected in the new environment.

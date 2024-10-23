@@ -9,98 +9,75 @@ The migration from MySQL version 5.7 to 8.0 introduces several changes that may 
 ### 1. **Strict SQL Mode Changes**
 
 **Problem:**
-MySQL 8.0 enables stricter SQL modes by default, which can cause issues with certain types of data being inserted or updated. For instance, inserting NULL values into NOT NULL columns or attempting to insert invalid date formats can lead to errors.
+MySQL 8.0 enables stricter SQL modes by default, which can lead to errors when inserting data. For instance, if any of the fields in the `values` object are null or do not conform to the expected data types, the inserts will fail.
 
-**Example of Failure:**
-If the `values` object contains a property intended for a NOT NULL column but is undefined or null, the query will fail with an error similar to:
-```
-ERROR 1048 (23000): Column 'column_name' cannot be null
+**Mocked Example:**
+```ts
+const values = {
+    office_no: null, // This may cause an error if the column does not allow nulls
+    driving_date: '2023-10-01',
+    driver_no: '123',
+    truck_no: '456',
+    history_type: 'type1',
+    category: 'cat1',
+    col_binding: 'bind1',
+    before: 'status1',
+    after: 'status2',
+};
 ```
 
-**Suggested Fix:**
-Ensure that all required fields are validated before attempting to insert them into the database. You can add a validation layer before the `create` or `bulkCreate` method is called.
+**Fix:**
+Ensure that all values conform to the constraints defined in the database schema. Before calling `HrModificationHistory.create`, validate the `values` object.
 
 ```ts
-public static async insert(values: any, t: Transaction): Promise<any> {
-    if (!values.office_no || !values.driving_date || !values.driver_no) {
-        throw new Error("Required fields are missing");
-    }
-    
-    // Proceed with the creation
-    return HrModificationHistory.create(values, { transaction: t });
+if (!values.office_no) {
+    return reject(new Error('office_no cannot be null'));
 }
 ```
 
-### 2. **Data Type Issues**
+### 2. **Deprecation of Certain SQL Functions**
 
 **Problem:**
-MySQL 8.0 has made changes to how certain data types are handled, particularly with respect to JSON and spatial data types. If the `values` object includes JSON data, it must be correctly formatted.
+Some SQL functions may have been deprecated or replaced in MySQL 8.0. If any of these functions are used in the database triggers or stored procedures, they may need to be updated.
 
-**Example of Failure:**
-Inserting incorrectly formatted JSON will raise an error:
-```
-ERROR 3140 (22032): Invalid JSON text in argument 1 to function json_valid: "Invalid value."
+**Mocked Example:**
+If there’s a trigger using `LAST_INSERT_ID()` or similar functions that are no longer supported.
+
+**Fix:**
+Review the database schema for any deprecated functions and replace them with their updated counterparts. 
+
+### 3. **Changes in Default Character Set and Collation**
+
+**Problem:**
+MySQL 8.0 uses `utf8mb4` as the default character set and `utf8mb4_0900_ai_ci` as the default collation, which might cause issues if your existing tables are set to a different character set or collation.
+
+**Mocked Example:**
+If your `HrModificationHistory` model is defined with a different character set.
+
+**Fix:**
+Check the character set and collation of your database tables and ensure they are compatible with the new defaults. You might need to alter your table definitions:
+
+```sql
+ALTER TABLE hr_modification_history CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 ```
 
-**Suggested Fix:**
-Validate JSON structures before inserting them into the database.
+### 4. **Increased Security Requirements**
+
+**Problem:**
+MySQL 8.0 has increased security requirements, including password validation policies. If there are any parts of the code that involve user authentication or password handling, they may need to be reviewed.
+
+**Mocked Example:**
+Assuming your application relies on user passwords stored in the database.
+
+**Fix:**
+Ensure that password storage meets the new security requirements. Use strong hashing algorithms and consider using MySQL's built-in authentication functions.
 
 ```ts
-public static async insert(values: any, t: Transaction): Promise<any> {
-    if (values.jsonColumn && !this.isValidJSON(values.jsonColumn)) {
-        throw new Error("Invalid JSON format");
-    }
-
-    return HrModificationHistory.create(values, { transaction: t });
-}
-
-private static isValidJSON(jsonString: string): boolean {
-    try {
-        JSON.parse(jsonString);
-    } catch (e) {
-        return false;
-    }
-    return true;
-}
-```
-
-### 3. **Character Set and Collation Changes**
-
-**Problem:**
-MySQL 8.0 uses `utf8mb4` as the default character set. If the database or table is set to a different character set, it could cause issues when inserting strings.
-
-**Example of Failure:**
-Inserting text that includes characters not supported by the current character set may lead to:
-```
-ERROR 1366 (HY000): Incorrect string value: ... for column 'column_name' at row 1
-```
-
-**Suggested Fix:**
-Ensure that the database, tables, and columns are set to use `utf8mb4`. Check your database schema and adjust if necessary.
-
-```sql
-ALTER DATABASE your_database_name CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
-ALTER TABLE your_table_name CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
-
-### 4. **Deprecation of Certain Functions**
-
-**Problem:**
-Some functions that were available in MySQL 5.7 have been deprecated or removed in 8.0. For example, the `GROUP BY` clause requires all non-aggregated columns to be included in the `GROUP BY` clause.
-
-**Example of Failure:**
-A query using `GROUP BY` without including all selected columns will fail with:
-```
-ERROR 1055 (42000): 'your_table.column_name' isn't in GROUP BY
-```
-
-**Suggested Fix:**
-Ensure that all selected columns are included in the `GROUP BY` clause or use aggregate functions appropriately.
-
-```sql
-SELECT column1, SUM(column2) FROM your_table GROUP BY column1;
+const hashedPassword = await bcrypt.hash(userPassword, 10); // Ensure strong hashing is used
 ```
 
 ## Conclusion
 
-Migrating from MySQL 5.7 to 8.0 can introduce several issues that may cause existing SQL queries to fail. By validating input data, ensuring proper data types, checking character sets, and adhering to new SQL standards, you can mitigate these issues. The examples and suggestions provided in this report should assist in updating the existing TypeScript code to be compatible with MySQL 8.0.
+The transition to MySQL 8.0 comes with significant changes that may impact existing applications. The issues identified in this report primarily revolve around stricter SQL modes, deprecated functions, character set changes, and increased security requirements. It is crucial to review and test all SQL queries and related logic to ensure compatibility with the new database version. 
+
+By implementing the suggested fixes and validating data before performing operations, you can mitigate the risks associated with this upgrade.
