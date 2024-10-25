@@ -2,7 +2,7 @@
 In items 1 and 2 below, there is a more detailed explanation of the errors encountered when upgrading the database version.
 In item 3, there is a list of the errors observed (and already fixed) during the testing process of the application in the sandbox environment.
 
-In the image below, you can see the complete history of changes made to the sandbox branch.
+In the image below, you can see the complete history of changes made to the sandbox branch up to the beggining of october.
 
 [[/images/image_1.png]]
 
