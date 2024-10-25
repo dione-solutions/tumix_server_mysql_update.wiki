@@ -4,6 +4,16 @@ Here you can find more details about the mysql version update for each file from
 
 This report follows the same file structure from the original project (tumix_server). So you can find more info from the desired file by just following down its original path.
 
-## Summary pages
+## Main Pages:
 
-- [Effective Changes](wiki/Tumix_Effective_Changes)
+### Updates on `tumix_server` repository:
+  - [Tumix Server updates](wiki/Tumix_Effective_Changes)
+
+### Updates on `tumix_front`:
+  - [Tumix Front updates]
+
+### Updates on `transport-pf-server`:
+  - [STOS server updates]
+
+### Updates on `tumix_server` common-develop tag:
+  - [STOS server updates]
