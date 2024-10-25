@@ -16,4 +16,4 @@ This report follows the same file structure from the original project (tumix_ser
   - [Tumix STOS Server updates](wiki/Tumix_STOS_Server_Updates)
 
 ### Updates on `tumix_server/common-develop` (STOS dependency):
-  - [Tumix Server common develop updates]
+  - [Tumix Server common develop updates](wiki/Tumix_Server_Common_Develop_Updates)
