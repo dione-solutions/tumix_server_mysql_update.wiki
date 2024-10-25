@@ -10,14 +10,14 @@ As shown in the figure, three blocks of changes are identified: original changes
 
 # Topics
 - 1 - [Known issues](#known-issues)
-- 1.1 - ['NULL' and null](#'NULL'-and-null)
+- 1.1 - ['NULL' and null](#null-and-null)
 - 1.2 - [mysql_stmt_execute](#mysql_stmt_execute)
 - 1.3 - [NO ZERO DATE](#no_zero_date)
 - 2 - [Improper changes](#improper-changes)
 
 ## Known issues
 
-### - 'NULL' and null
+### 'NULL' and null
 The identified error is caused by the use of 'NULL', which is recognized by MySQL 8 as a string rather than a null value, as it was later replaced. 
 The error is represented below:
 
@@ -70,7 +70,7 @@ MySQL 8 (more strict):
 
 Now, the correct comparison should use the NULL value, and using 'NULL' (the string) would generate unexpected behavior or even an error.
 
-### - mysql_stmt_execute
+### mysql_stmt_execute
 
 #### Problem Summary: 
 During the migration of the system to MySQL 8, we detected an error related to how certain parameters were being passed in queries to the database. MySQL 8 imposed new, stricter rules, which brought to light some inconsistencies in how the old code interacts with the database.
