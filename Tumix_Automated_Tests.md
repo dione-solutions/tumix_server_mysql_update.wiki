@@ -75,8 +75,10 @@ When we tested locally with the database in version 5.7, the error did not occur
 In any case, it is worth highlighting the findings and the solution to the problem, which are shown in the images below containing a "before and after" of the issue. From the images, you can see that there was a problem when passing a parameter to execute a "destroy" in Sequelize. A map was added, but a variable to assign the value of the map was not declared.
 
 **Before:**
+
 [[/images/tests_3.png]]
 [[/images/tests_4.png]]
 
 **After:**
+
 [[/images/tests_5.png]]
