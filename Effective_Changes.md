@@ -25,8 +25,8 @@ The error was fixed according to the image below:
 ![image.png](/.attachments/image-09fe0485-9b7b-46dd-b9ff-663dc2b6195f.png)
 
 The locations where this 'NULL' error occurs are:
-- [supplier utils](./src/utils/front/supplier.util.ts.md)
-- [auth controller](./src/controllers/authenticate.controller.ts.md)
+- [supplier utils](./src/utils/front/supplier.util.ts)
+- [auth controller](./src/controllers/authenticate.controller.ts)
 
 To solve these cases, we modified the queries as shown in the example in the image below.
 ![image.png](/.attachments/image-c4cb283c-417f-4156-9a2b-ebbd03d9437e.png)
@@ -111,14 +111,14 @@ LIMIT and OFFSET are critical parameters for pagination and controlling data ret
 ####Modified Files:
 The modification was applied to the following files to ensure consistency in the use of replacements in all queries involving LIMIT and OFFSET:
 
-- [analysis-trade/list](./src/controllers/front/analysis-trade-list.controller.ts.md)
-- [driver-file/list](./src/controllers/front/driver-file-list.controller.ts.md)
-- [driver-trouble/list](./src/controllers/front/driver-trouble.controller.ts.md)
-- [external-file-upload](./src/controllers/front/external-file-upload.controller.ts.md)
-- [cargo-negotiation-list/list](./src/controllers/front/cargo-negotiation-list.controller.ts.md)
-- [cargo-follow-offer-list/list](./src/controllers/front/cargo-follow-offer-list.controller.ts.md)
-- [truck-negotiation-list/list](./src/controllers/front/truck-negotiation-list.controller.ts.md)
-- [truck-follow-offer-list/list](./src/controllers/front/truck-follow-offer-list.controller.ts.md)
+- [analysis-trade/list](./src/controllers/front/analysis-trade-list.controller.ts)
+- [driver-file/list](./src/controllers/front/driver-file-list.controller.ts)
+- [driver-trouble/list](./src/controllers/front/driver-trouble.controller.ts)
+- [external-file-upload](./src/controllers/front/external-file-upload.controller.ts)
+- [cargo-negotiation-list/list](./src/controllers/front/cargo-negotiation-list.controller.ts)
+- [cargo-follow-offer-list/list](./src/controllers/front/cargo-follow-offer-list.controller.ts)
+- [truck-negotiation-list/list](./src/controllers/front/truck-negotiation-list.controller.ts)
+- [truck-follow-offer-list/list](./src/controllers/front/truck-follow-offer-list.controller.ts)
 
 With these changes, all queries using LIMIT and OFFSET are now protected and optimized, preventing type errors and ensuring security against SQL Injection.
 #### Solution Benefits:
