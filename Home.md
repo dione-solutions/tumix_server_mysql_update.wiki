@@ -23,13 +23,13 @@ It follows some `summary` files containing the main updates made separated by ea
 ### Updates on `tumix_server/common-develop` (STOS dependency):
   - [Tumix Server common develop updates](./Tumix_Server_Common_Develop_Updates)
 
-## Files containing queries with impacted behavior
+## Files containing queries with **impacted behavior**
 
 It follows below a list of the files with queries that were impacted by the version update:
 
 1 - On `tumix_server`:
 
-The list below include the files that were actually updated due to errors found when running the application:
+The list below include the files that **were actually updated** due to errors found when running the application:
 - [supplier utils](supplier.util.ts)
 - [auth controller](authenticate.controller.ts)
 - [analysis-trade/list](analysis-trade-list.controller.ts)
@@ -41,24 +41,24 @@ The list below include the files that were actually updated due to errors found 
 - [truck-negotiation-list/list](truck-negotiation-list.controller.ts)
 - [truck-follow-offer-list/list](truck-follow-offer-list.controller.ts)
 
-Besides the files above, we also found the erros below from the automated tests. These however didn't require an update up until now:
+Besides the files above, we also found erros on the files below on the automated tests. These however **didn't require an update** up until now:
 
 - [bill-output.util](bill-output.util.ts)
 - [cargo-pattern-management.util](cargo-pattern-management.util.ts)
 
 2 - On `tumix_server/common-develop`:
 
-The files below required update:
+The files below **required update**:
 - [auth controller](authenticate.controller.ts)
 
 3 - On `tumix_front`:
 
-The files below required update:
+The files below **required update**:
 - src/app/utils/jp-date-adapter.ts
 
 4 - On `transport-pf-server`:
 
-The files below required update:
+The files below **required update**:
 - src/utils/front/pf-truck-number.util.ts
 - src/utils/front/pf-transport-request.util.ts
 - src/utils/front/pf-transport-received.util.ts
