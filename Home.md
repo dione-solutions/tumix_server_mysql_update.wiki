@@ -6,7 +6,7 @@ This report follows the same file structure from the original project (tumix_ser
 
 ## Main Pages:
 
-### Updates on `tumix_server` repository:
+### Updates on `tumix_server`:
   - [Tumix Server updates](wiki/Tumix_Server_Updates)
 
 ### Updates on `tumix_front`:
@@ -15,5 +15,5 @@ This report follows the same file structure from the original project (tumix_ser
 ### Updates on `transport-pf-server`:
   - [STOS server updates]
 
-### Updates on `tumix_server` common-develop tag:
+### Updates on `tumix_server/common-develop` (STOS dependency):
   - [STOS server updates]
