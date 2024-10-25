@@ -9,10 +9,13 @@ In the image below, you can see the complete history of changes made to the sand
 As shown in the figure, three blocks of changes are identified: original changes (in 3 squashes of commits), reverted changes (detailed in item 3 of this report), and added changes (the point where the update was not yet applied).
 
 # Topics
-- 1 - [Reported issues ('NULL' and null)](#reported-issues)
+- 1 - [Known issues](#known-issues)
+- 1.1 - ['NULL' and null](#'NULL'-and-null)
+- 1.2 - [mysql_stmt_execute](#mysql_stmt_execute)
+- 1.3 - [NO ZERO DATE](#no_zero_date)
 - 2 - [Improper changes](#improper-changes)
 
-## Reported issues
+## Known issues
 
 ### - 'NULL' and null
 The identified error is caused by the use of 'NULL', which is recognized by MySQL 8 as a string rather than a null value, as it was later replaced. 
@@ -107,10 +110,10 @@ Consistency and Clarity: With replacements, you pass parameters directly to quer
  - Parameter count errors (like when the query expects more or fewer values than what is passed).
  - Compatibility with LIMIT and OFFSET: Bind can cause compatibility issues, especially with commands like LIMIT and OFFSET, which require precise manipulation of types and query structure. Replacements handle these cases better, avoiding errors due to incorrect value passing.
 
-####Why is the change necessary:
+#### Why is the change necessary:
 LIMIT and OFFSET are critical parameters for pagination and controlling data returned from a query. When passed directly as numbers without proper handling, errors may occur due to the difference in types expected by SQL. Additionally, using bind can lead to problems in how parameters are associated with the query, especially in cases with multiple parameters, increasing the risk of errors and query failures. By using replacements, we ensure that the parameters are passed correctly and securely.
 
-####Modified Files:
+#### Modified Files:
 The modification was applied to the following files to ensure consistency in the use of replacements in all queries involving LIMIT and OFFSET:
 
 - [analysis-trade/list](analysis-trade-list.controller.ts)
@@ -131,6 +134,18 @@ The use of 'replacements' makes the system more secure against SQL injection att
 With the correct data type and best practices applied, errors like this become less likely.
 
 ####For more information about replacements and bind, see the Sequelize documentation at https://sequelize.org/docs/v7/querying/raw-queries/#replacements.
+
+### NO_ZERO_DATE
+
+#### Problem
+The default SQL mode in MySQL 8.0 includes STRICT_TRANS_TABLES, which may cause issues when inserting invalid date values.
+
+#### Example
+Inserting a date like 0000-00-00 will raise an error in MySQL 8.0.
+
+#### Update
+Ensure that your code does not attempt to insert invalid date values. You can validate dates before inserting them into the database.
+
 
 ## Improper changes
 
