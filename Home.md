@@ -25,7 +25,8 @@ It follows some `summary` files containing the main updates made separated by ea
 
 ## Files containing queries with **impacted behavior**
 
-It follows below a list of the files with queries that were impacted by the version update:
+It follows below a list of the files with queries that were impacted by the version update.
+These updates were made after an actual strange behavior was identified when running the application.
 
 1 - On `tumix_server`:
 
