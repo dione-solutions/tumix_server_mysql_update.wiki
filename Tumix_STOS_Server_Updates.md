@@ -11,7 +11,7 @@ In here, we'll be focused on listing the files.
 
 ### mysql_stmt_execute
 
-for mor reference about the error, see [mysql_stmt_execute](wiki/Tumix_Server_Updates.md#mysql_stmt_execute).
+for mor reference about the error, see [mysql_stmt_execute](wiki/Tumix_Server_Updates).
 
 
 #### Modified Files:
