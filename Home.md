@@ -10,7 +10,7 @@ This report follows the same file structure from the original project (tumix_ser
   - [Tumix Server updates](wiki/Tumix_Server_Updates)
 
 ### Updates on `tumix_front`:
-  - [Tumix Front updates]
+  - [Tumix Front updates](wiki/Tumix_Front_Updates)
 
 ### Updates on `transport-pf-server`:
   - [STOS server updates]
