@@ -6,4 +6,4 @@ This report follows the same file structure from the original project (tumix_ser
 
 ## Summary pages
 
-- [Effective Changes](wiki/Effective_Changes)
+- [Effective Changes](wiki/Tumix_Effective_Changes)
