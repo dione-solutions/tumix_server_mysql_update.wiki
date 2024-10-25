@@ -3,7 +3,8 @@ In items 1 and 2 below, there is a more detailed explanation of the errors encou
 In item 3, there is a list of the errors observed (and already fixed) during the testing process of the application in the sandbox environment.
 
 In the image below, you can see the complete history of changes made to the sandbox branch.
-![image.png](/.attachments/image-23c5d5b6-d3f9-495f-919f-e4af5c0600c3.png)
+
+[[/images/image_1.png]]
 
 As shown in the figure, three blocks of changes are identified: original changes (in 3 squashes of commits), reverted changes (detailed in item 3 of this report), and added changes (the point where the update was not yet applied).
 
@@ -18,7 +19,8 @@ As shown in the figure, three blocks of changes are identified: original changes
 The identified error is caused by the use of 'NULL', which is recognized by MySQL 8 as a string rather than a null value, as it was later replaced. 
 The error is represented below:
 
-![image.png](/.attachments/image-9583181b-4fac-4639-8ce2-a65e98fdfe39.png)
+[[/images/image_2.png]]
+
 Figure: Log of the error occurring with the date format.
 
 The error was fixed according to the image below:
@@ -29,7 +31,9 @@ The locations where this 'NULL' error occurs are:
 - [auth controller](authenticate.controller.ts)
 
 To solve these cases, we modified the queries as shown in the example in the image below.
-![image.png](/.attachments/image-c4cb283c-417f-4156-9a2b-ebbd03d9437e.png)
+
+[[/images/image_3.png]]
+
 Figure: Example of query update.
 
 ### Why did the error occur after the version change?
@@ -73,7 +77,8 @@ During the migration of the system to MySQL 8, we detected an error related to h
 
 The identified error is represented in the image below.
 
-![image.png](/.attachments/image-6c8eedfa-6dd3-49b2-888a-27c7d5504f05.png)
+[[/images/image_4.png]]
+
 Figure: Log of the error occurring with the original code running on MySQL 8.
 
 #### What caused the error:
@@ -135,12 +140,14 @@ With the correct data type and best practices applied, errors like this become l
 - config/default.json
 In the example below, a configuration change was made that altered the return format of dates in the application. Due to this change, some validations started to fail, and the configs in the figure below had to be reverted.
 
-![image.png](/.attachments/image-6e7a153a-7aed-44f4-be4e-c99295dc8e6f.png)
+[[/images/image_5.png]]
+
 Figure: The sequelize dialectOptions configuration was updated. It had to be reverted because it caused a change in the date format returned by the application.
 
 - drive-rec.base.util
 In the image below, a "default" return from a route was changed. This change was likely accidental, as it has no relation to the database version update.
 The code in the figure below was reverted.
 
-![image.png](/.attachments/image-57ceb2c1-4b06-4220-9160-ca18f8fe3a4c.png)
+[[/images/image_6.png]]
+
 Figure: The default return from a route was changed to an empty object. It had to be reverted to a null value.
