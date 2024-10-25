@@ -68,7 +68,7 @@ MySQL 8 (more strict):
 
 Now, the correct comparison should use the NULL value, and using 'NULL' (the string) would generate unexpected behavior or even an error.
 
-## Unreported issues
+## Issues identified durig tests
 
 ### - mysql_stmt_execute
 
