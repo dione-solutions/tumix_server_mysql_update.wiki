@@ -111,14 +111,14 @@ LIMIT and OFFSET are critical parameters for pagination and controlling data ret
 ####Modified Files:
 The modification was applied to the following files to ensure consistency in the use of replacements in all queries involving LIMIT and OFFSET:
 
-- [analysis-trade/list](./src/controllers/front/analysis-trade-list.controller.ts)
-- [driver-file/list](./src/controllers/front/driver-file-list.controller.ts)
-- [driver-trouble/list](./src/controllers/front/driver-trouble.controller.ts)
-- [external-file-upload](./src/controllers/front/external-file-upload.controller.ts)
-- [cargo-negotiation-list/list](./src/controllers/front/cargo-negotiation-list.controller.ts)
-- [cargo-follow-offer-list/list](./src/controllers/front/cargo-follow-offer-list.controller.ts)
-- [truck-negotiation-list/list](./src/controllers/front/truck-negotiation-list.controller.ts)
-- [truck-follow-offer-list/list](./src/controllers/front/truck-follow-offer-list.controller.ts)
+- [analysis-trade/list](analysis-trade-list.controller.ts)
+- [driver-file/list](driver-file-list.controller.ts)
+- [driver-trouble/list](driver-trouble.controller.ts)
+- [external-file-upload](external-file-upload.controller.ts)
+- [cargo-negotiation-list/list](cargo-negotiation-list.controller.ts)
+- [cargo-follow-offer-list/list](cargo-follow-offer-list.controller.ts)
+- [truck-negotiation-list/list](truck-negotiation-list.controller.ts)
+- [truck-follow-offer-list/list](truck-follow-offer-list.controller.ts)
 
 With these changes, all queries using LIMIT and OFFSET are now protected and optimized, preventing type errors and ensuring security against SQL Injection.
 #### Solution Benefits:
