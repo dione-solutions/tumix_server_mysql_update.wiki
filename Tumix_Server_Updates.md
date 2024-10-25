@@ -10,8 +10,7 @@ As shown in the figure, three blocks of changes are identified: original changes
 
 # Topics
 - 1 - [Reported issues ('NULL' and null)](#reported-issues)
-- 2 - [Unreported issues (mysql_stmt_execute)](#unreported-issues)
-- 3 - [Improper changes](#improper-changes)
+- 2 - [Improper changes](#improper-changes)
 
 ## Reported issues
 
@@ -67,8 +66,6 @@ MySQL 8 (more strict):
 `SELECT * FROM table WHERE column IS NOT NULL;`
 
 Now, the correct comparison should use the NULL value, and using 'NULL' (the string) would generate unexpected behavior or even an error.
-
-## Issues identified durig tests
 
 ### - mysql_stmt_execute
 

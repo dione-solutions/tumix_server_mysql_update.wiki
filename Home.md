@@ -7,7 +7,7 @@ This report follows the same file structure from the original project (tumix_ser
 ## Main Pages:
 
 ### Updates on `tumix_server` repository:
-  - [Tumix Server updates](wiki/Tumix_Effective_Changes)
+  - [Tumix Server updates](wiki/Tumix_Server_Updates)
 
 ### Updates on `tumix_front`:
   - [Tumix Front updates]
