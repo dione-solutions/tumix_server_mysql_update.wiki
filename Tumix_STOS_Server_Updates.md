@@ -24,7 +24,7 @@ The modification was applied to the following files to ensure consistency in the
 
 ## Dependency update
 
-Since STOS runs with a dependency from `tumix_server/common-develop` tags ([common-develop](./Tumix_Server_Common_Develop_Updates.md)), it's necessary to update the tags referenced on `package.json`.
+Since STOS runs with a dependency from `tumix_server/common-develop` tags ([common-develop](./Tumix_Server_Common_Develop_Updates)), it's necessary to update the tags referenced on `package.json`.
 Until this moment, there was a single update required, targeting the tag below:
 
 ```
