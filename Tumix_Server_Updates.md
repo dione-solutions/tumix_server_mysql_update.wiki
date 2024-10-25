@@ -143,6 +143,9 @@ The default SQL mode in MySQL 8.0 includes STRICT_TRANS_TABLES, which may cause 
 #### Example
 Inserting a date like 0000-00-00 will raise an error in MySQL 8.0.
 
+#### Occurance:
+- [analysis-trade/list](analysis-trade-list.controller.ts)
+
 #### Update
 Ensure that your code does not attempt to insert invalid date values. You can validate dates before inserting them into the database.
 
