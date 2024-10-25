@@ -4,26 +4,26 @@ Here you can find more details about the mysql version update for each file from
 
 The report pages have the same name from the files on the project (tumix_server). So you can find more info from the desired file by just searching it by its name.
 
-## Main Pages:
+# Main Pages:
 
 It follows some `summary` files containing the main updates made separated by each system:
 
-### Updates on `tumix_server`:
+## Updates on `tumix_server`:
   - [Tumix Server updates](./Tumix_Server_Updates)
 
-### Automated tests on `tumix_server`:
+## Automated tests on `tumix_server`:
   - [Tumix Server automated tests](./Tumix_Automated_Tests)
 
-### Updates on `tumix_front`:
+## Updates on `tumix_front`:
   - [Tumix Front updates](./Tumix_Front_Updates)
 
-### Updates on `transport-pf-server`:
+## Updates on `transport-pf-server`:
   - [Tumix STOS Server updates](./Tumix_STOS_Server_Updates)
 
-### Updates on `tumix_server/common-develop` (STOS dependency):
+## Updates on `tumix_server/common-develop` (STOS dependency):
   - [Tumix Server common develop updates](./Tumix_Server_Common_Develop_Updates)
 
-## Files containing queries with **impacted behavior**
+# Files containing queries with **impacted behavior**
 
 It follows below a list of the files with queries that were impacted by the version update.
 These updates were made after an actual strange behavior was identified when running the application.
@@ -64,7 +64,7 @@ The files below **required update**:
 - src/utils/front/pf-transport-request.util.ts
 - src/utils/front/pf-transport-received.util.ts
 
-## Files that didn't require an update
+# Files that didn't require an update
 
 All the files that were not listed above, didn't require a specific update even though there might be some update recommendations. Since the application didn't throw any explicit error, they were not modified:
 
