@@ -25,8 +25,8 @@ The error was fixed according to the image below:
 ![image.png](/.attachments/image-09fe0485-9b7b-46dd-b9ff-663dc2b6195f.png)
 
 The locations where this 'NULL' error occurs are:
-- [supplier utils](./src/utils/front/supplier.util.ts)
-- [auth controller](./src/controllers/authenticate.controller.ts)
+- [supplier utils](supplier.util.ts)
+- [auth controller](authenticate.controller.ts)
 
 To solve these cases, we modified the queries as shown in the example in the image below.
 ![image.png](/.attachments/image-c4cb283c-417f-4156-9a2b-ebbd03d9437e.png)
